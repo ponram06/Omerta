@@ -1,0 +1,35 @@
+{
+  "name": "omerta",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Anonymous leniency program for AI agent cartels, enforced on Bitcoin Signet through Tachi.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build:contracts": "cd contracts && forge build",
+    "test:contracts": "cd contracts && forge test -vv",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm -r --if-present test",
+    "abis": "cd contracts && forge build && cd .. && tsx scripts/export-abis.ts",
+    "test:gas": "cd contracts && forge test --isolate --gas-report",
+    "local": "pnpm --filter @omerta/orchestrator local",
+    "demo": "pnpm --filter @omerta/orchestrator demo",
+    "experiment": "pnpm --filter @omerta/orchestrator experiment",
+    "tachi:simulate": "pnpm --filter @omerta/orchestrator tachi:simulate",
+    "keys": "pnpm --filter @omerta/orchestrator keys",
+    "tachi:check": "pnpm --filter @omerta/orchestrator tachi:check",
+    "tachi:deploy": "pnpm --filter @omerta/orchestrator tachi:deploy",
+    "tachi:demo": "pnpm --filter @omerta/orchestrator tachi:demo",
+    "dashboard": "pnpm --filter @omerta/dashboard dev",
+    "dashboard:build": "pnpm --filter @omerta/dashboard build",
+    "zip": "tsx scripts/zip.ts",
+    "snapshot": "tsx scripts/snapshot.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}
