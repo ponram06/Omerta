@@ -19,4 +19,4 @@ const p = await payAndFetch({
   offer,
   relayerUrls: [process.env.RELAYER1_URL ?? "http://127.0.0.1:4201", process.env.RELAYER2_URL ?? "http://127.0.0.1:4202"],
 });
-console.log(p.outcome, p.reason ?? "", p.signal ?? "");
+console.log(p.outcome, p.reason ?? "", p.txHash ?? "", p.finality?.l1Txid ?? "", p.signal ?? "");
