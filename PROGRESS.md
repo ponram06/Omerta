@@ -10,7 +10,7 @@
 | Typecheck | `pnpm typecheck` | green, all workspace packages incl. dashboard and `@omerta/mcp` |
 | Unit tests | `pnpm test` | 9/9 core tests + 3/3 MCP tool tests |
 | Demo | `pnpm demo` | DEMO PASSED 38/38 (story + 8 drills), writes `data/demo/report.json` |
-| Real-LLM Experiment | `pnpm experiment -- --llm --arms B,C1 --seeds 3` | 4.7% seller fallback rate (5/107), real OpenRouter/Groq/Gemini decisions & confessions; `data/experiments/llm-results.json` |
+| Real-LLM Experiment | `pnpm experiment -- --llm --arms B,C1 --seeds 3` | 1.3% seller fallback rate (6/477), 1 real LLM confession (`C1 seeded seed 3`, 3 convictions; `B seeded seed 2` also convicted 3 via scripted fallback); `data/experiments/llm-results.json` |
 | Dashboard & Azure | `pnpm dashboard:build` | Live at `https://omerta-agentic.malaysiawest.cloudapp.azure.com` with `/`, `/dashboard` (incl. rate-limited Try It panel), `/court` (with Bitcoin L1 anchor links), `/verify` (verdict verifier), `/agents`, `/experiment` (LLM vs scripted side-by-side), `/protocol` |
 | MCP Server | `pnpm --filter @omerta/mcp start` | Exposes `check_seller`, `get_reference`, `commit_confession`, `reveal_confession` over stdio MCP |
 | Handover zip | `pnpm zip` | `dist/omerta-handover.zip`, no `.env` inside (checked) |

@@ -87,7 +87,9 @@ try {
         for (let k = 0; k < ROUNDS; k++) {
           // the defector (if any) undercuts once, in the 2nd round of the pact
           const st = [...S.sellers[0]!.pacts.values()][0];
-          if (st && pactFrom === null && S.sellers.every((s) => s.pacts.get(st.hash)?.joined)) {
+          const allSigned = st && S.sellers.every((s) => (s.pacts.get(st.hash)?.sigs.size ?? 0) >= S.sellers.length);
+          const allJoined = st && S.sellers.every((s) => s.pacts.get(st.hash)?.joined);
+          if (st && pactFrom === null && (allJoined || allSigned)) {
             formedRound = Number(S.round);
             pactFrom = Number(st.pact.fromRound);
             pactTo = Number(st.pact.toRound);

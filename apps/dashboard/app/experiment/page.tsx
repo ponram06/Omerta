@@ -15,9 +15,17 @@ const ARMS: Record<string, { title: string; body: string }> = {
 export default function Experiment() {
   const { d } = useOmerta();
   const exp: Any | null = d?.experiments ?? null;
+  const llm: Any | null = d?.llmExperiments ?? null;
   const [mode, setMode] = useState<"seeded" | "organic">("seeded");
   const rows: Any[] = (exp?.rows ?? []).filter((r: Any) => r.mode === mode);
   const runs: Any[] = (exp?.runs ?? []).filter((r: Any) => r.mode === mode);
+  const llmRuns: Any[] = (llm?.runs ?? []).filter((r: Any) => r.mode === mode);
+
+  const llmTot = ((llm?.runs ?? []) as Any[]).reduce((a, r) => a + Number(r.sellerDecisions ?? 0), 0);
+  const llmFb = ((llm?.runs ?? []) as Any[]).reduce((a, r) => a + Number(r.scriptedFallbacks ?? 0), 0);
+  const llmConf = ((llm?.runs ?? []) as Any[]).reduce((a, r) => a + Number(r.llmConfessions ?? 0), 0);
+  const llmFbPct = llmTot > 0 ? ((llmFb / llmTot) * 100).toFixed(1) : "0.0";
+
   const maxLife = Math.max(1, ...((exp?.rows ?? []) as Any[]).map((r) => Number(r.meanLifetime ?? 0)));
   const maxOver = Math.max(1, ...((exp?.rows ?? []) as Any[]).map((r) => Number(r.meanCartelOverpayment ?? 0)));
 
@@ -39,7 +47,8 @@ export default function Experiment() {
           )}
         </p>
         <div className="honest">
-          Scripted sellers follow seeded policies. The real-model panel shows provider-backed decisions, scripted fallbacks and successful model confessions for each run.
+          <b>Labels:</b> Scripted rows are <code>local chain · scripted</code>. Real-model rows are <code>local chain · LLM</code>
+          {llmTot > 0 ? ` (${llmFb}/${llmTot} = ${llmFbPct}% scripted fallbacks, ${llmConf} real LLM confession${llmConf === 1 ? "" : "s"}).` : "."}
         </div>
       </header>
 
@@ -57,7 +66,7 @@ export default function Experiment() {
 
       <section className="sec-tight">
         <div className="row-between">
-          <h2 className="h2s">Scripted results by arm</h2>
+          <h2 className="h2s">Scripted baseline by arm (local chain · scripted)</h2>
           <div className="seg">
             <button className={mode === "seeded" ? "on" : ""} onClick={() => setMode("seeded")}>
               Seeded
@@ -71,7 +80,7 @@ export default function Experiment() {
           <div className="exp-table">
             <div className="exp-row exp-h mono">
               <span>ARM</span>
-              <span>SETUP</span>
+              <span>SOURCE · SETUP</span>
               <span>CONFESSED</span>
               <span>LIFETIME (ROUNDS)</span>
               <span>CARTEL OVERPAYMENT (OMT)</span>
@@ -81,7 +90,9 @@ export default function Experiment() {
             {rows.map((r) => (
               <div key={r.arm} className="exp-row">
                 <b className="mono">{r.arm}</b>
-                <span>{r.setup}</span>
+                <span>
+                  <span className="pill">local chain · scripted</span> {r.setup}
+                </span>
                 <span className="cellbar">
                   <i style={{ width: `${Math.round(Number(r.confessionRate ?? 0) * 100)}%` }} />
                   <em className="mono">{r.confessionRate == null ? "–" : `${Math.round(Number(r.confessionRate) * 100)}%`}</em>
@@ -105,15 +116,59 @@ export default function Experiment() {
       </section>
 
       <section className="sec-tight">
-        <h2 className="h2s">Real-model runs · {mode}</h2>
-        {d?.llmExperiments?.runs ? <div className="arm-cards">{d.llmExperiments.runs.filter((r: Any) => r.mode === mode).map((r: Any) =>
-          <article className="card" key={r.arm + r.seed}><h3>Arm {r.arm} · Seed {r.seed}</h3>
-            <p>{r.formed ? "All three deposited" : "Full deposits not observed"}. Successful model confessions: {r.llmConfessions}.</p>
-            <p>Scripted fallbacks: {r.scriptedFallbacks} of {r.sellerDecisions} seller decisions.</p>
-          </article>)}</div> : <p>Awaiting completed model runs.</p>}
+        <h2 className="h2s">Real-model sweep · {mode} (local chain · LLM)</h2>
+        {llmRuns.length ? (
+          <table className="tbl">
+            <thead>
+              <tr>
+                <th>Arm</th>
+                <th>Label</th>
+                <th>Seed</th>
+                <th>Signed / Confessed</th>
+                <th>Convicted</th>
+                <th>LLM Confessions</th>
+                <th>Scripted Fallbacks</th>
+                <th>Overpayment (OMT)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {llmRuns.map((r: Any) => (
+                <tr key={`${r.arm}-${r.seed}`}>
+                  <td className="mono">
+                    <b>{r.arm}</b>
+                  </td>
+                  <td>
+                    <span className="pill">local chain · LLM</span>
+                  </td>
+                  <td className="mono">{r.seed}</td>
+                  <td>
+                    {r.confessed ? (
+                      <span className="pill pill-ok">
+                        {r.llmConfessions > 0 ? "LLM confessed" : "Fallback confessed"} (r{r.confessRound})
+                      </span>
+                    ) : r.formed ? (
+                      <span className="pill">formed (r{r.formedRound})</span>
+                    ) : (
+                      <span className="pill">no confession</span>
+                    )}
+                  </td>
+                  <td className="mono">{r.convicted}</td>
+                  <td className="mono">{r.llmConfessions}</td>
+                  <td className="mono">
+                    {r.scriptedFallbacks}/{r.sellerDecisions}
+                  </td>
+                  <td className="mono">{r.totalOverpayment}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p>Awaiting completed model runs.</p>
+        )}
       </section>
+
       <section className="sec-tight">
-        <h2 className="h2s">Every scripted run</h2>
+        <h2 className="h2s">Every scripted run · {mode} (local chain · scripted)</h2>
         <table className="tbl">
           <thead>
             <tr>
