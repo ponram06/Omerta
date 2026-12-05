@@ -74,7 +74,7 @@ export class LlmBrain implements Brain {
       try {
       const text = await this.complete(vendor, system, prompt);
       const j = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as { actions?: Action[]; rationale?: string };
-      if (!Array.isArray(j.actions) || j.actions.length > 3 || j.actions.some(a => !a || !tools.includes(a.tool))) throw new Error("invalid actions");
+      if (!Array.isArray(j.actions) || j.actions.length > 3 || j.actions.some(a => !a || !tools.includes(a.tool) || (a.args !== undefined && (!a.args || typeof a.args !== "object" || Array.isArray(a.args))))) throw new Error("invalid actions");
       const actions = j.actions;
       return { actions, rationale: String(j.rationale ?? "").slice(0, 300) || "(no rationale)", attempts: reasons, brain: vendor + ":" + env(VENDOR[vendor].model, VENDOR[vendor].defaultModel) };
     } catch (e) {
