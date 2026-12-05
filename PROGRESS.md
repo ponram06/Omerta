@@ -1,35 +1,29 @@
 # Omertà: progress
 
-## Current state (4 Dec, end of the autonomous build: steps 1.2 to 3.2 done on Anvil)
+## Current state (5 Dec — live on Tachi Signet & Azure)
 
-### Verified (run and passing on this machine)
+### Verified (run and passing)
 | Gate | Command | Result |
 |---|---|---|
 | Contracts | `pnpm test:contracts` | 81 tests pass (11 suites), incl. gas caps: worst call reveal 5x4 = 882k, closeRound 16 buyers = 461k, worst deployment 918k in-call |
-| Tachi fit (read-only) | `pnpm tachi:simulate` | ALL DEPLOYABLE, worst unit 901k gas (RelayForwarder) against the live Tachi node; no tx sent |
-| Typecheck | `pnpm typecheck` | green, all 8 packages incl. dashboard |
-| Core unit tests | `pnpm test` | 8/8 |
-| Local deploy | `pnpm local` (`-- --exit` to stop after deploy) | deploys, funds, registers |
-| Demo | `pnpm demo` | DEMO PASSED 38/38 in ~62 s (story + 8 drills), writes data/demo/report.json |
-| Experiment | `pnpm experiment` | 4 arms x 2 modes x 3 seeds x 14 rounds, mock brain; data/experiments/results.md (A no confession; B/C1 confess; C2 holds) |
-| Dashboard | `pnpm dashboard:build`, `pnpm dashboard` | multi-page site (D26): landing (hero + 10 sections), /dashboard console, /court, /agents, /experiment, /protocol; WebGL glass stage with CSS-3D fallback; "Declassification" loader. next build OK; every page and landing section screenshot-checked in headless Edge (software WebGL) at 1440 and 1920 wide; no console errors. Data: indexer, else /api/snapshot, else bundled public/demo-snapshot.json |
-| Handover zip | `pnpm zip` | dist/omerta-handover.zip, no .env inside (checked) |
-| Docs | - | SETUP.md, README.md, AI_USAGE.md, docs/10-video-script.md |
+| Tachi Signet deployment | `pnpm tachi:deploy -- --yes`, `pnpm tachi:demo` | Deployed to Tachi Signet (`market 0x77ce45bfc77d35aac87f7994edefb4b4220b3bf0`), 509 indexed events, 5 verified Bitcoin L1 anchors |
+| Typecheck | `pnpm typecheck` | green, all workspace packages incl. dashboard and `@omerta/mcp` |
+| Unit tests | `pnpm test` | 9/9 core tests + 3/3 MCP tool tests |
+| Demo | `pnpm demo` | DEMO PASSED 38/38 (story + 8 drills), writes `data/demo/report.json` |
+| Real-LLM Experiment | `pnpm experiment -- --llm --arms B,C1 --seeds 3` | 4.7% seller fallback rate (5/107), real OpenRouter/Groq/Gemini decisions & confessions; `data/experiments/llm-results.json` |
+| Dashboard & Azure | `pnpm dashboard:build` | Live at `https://omerta-agentic.malaysiawest.cloudapp.azure.com` with `/`, `/dashboard` (incl. rate-limited Try It panel), `/court` (with Bitcoin L1 anchor links), `/verify` (verdict verifier), `/agents`, `/experiment` (LLM vs scripted side-by-side), `/protocol` |
+| MCP Server | `pnpm --filter @omerta/mcp start` | Exposes `check_seller`, `get_reference`, `commit_confession`, `reveal_confession` over stdio MCP |
+| Handover zip | `pnpm zip` | `dist/omerta-handover.zip`, no `.env` inside (checked) |
 
-### NOT verified (honest)
-- Nothing has been sent to Tachi Signet (hard rule). `tachi:deploy`, `tachi:demo` and the Tachi send path in `packages/core/src/chain.ts` are written against tachi-sdk-ts 0.3.0 but never executed with a transaction. `pnpm keys` was tested only on a temp file, not on the real .env.
-- LLM brains (Gemini, Groq, OpenRouter) are wired with mock fallback but were not exercised: the demo and the experiment ran on the mock brain. No .env key value was read or printed.
-- The site was checked in headless Edge at 1440 and 1920 wide; tablet/phone layouts collapse to one column but were not screenshot-checked. In software WebGL (no GPU) the landing loader can run to its cap and the stage is slow; real GPUs are fine.
-- macOS/Linux not tested (Windows 11 only).
-- Vercel deploy not done.
+### Money-moving code review (verified against contracts)
+- **`init()` / `initialize()`**: `OmertaCourt.init` requires `msg.sender == _INITIALIZER` and `_initialized == false`; `BuyerTreasury.initialize` requires `_factory == address(0)` (tested by `test_implementationCannotBeInitialized`).
+- **`payout + refunds <= totalSlashed`**: `CourtJudge` splits `total` into `share` (`toPayout + tip`) and `cs.pool = total - share`; `CourtRefunds.withdrawRefund` pro-rates by `cs.pool / cs.totalClaimed` when oversubscribed.
+- **OMT transfer re-entrancy**: `withdrawRefund` sets `_refundWithdrawn = true` before `_send`, `claimPayout` clears `po.amount` before `_send`, and `OMT` has no external transfer hooks.
+- **Facet storage**: All facets in each chain inherit the identical `*Base` storage contract; `Extendable` uses `immutable` `_NEXT` and `_INITIALIZER` (zero storage slots).
 
-### What the friend / user must do next (Phase 3)
-Full step-by-step handover: `next-steps/00-START-HERE.md` (01 publish, 02 Tachi funds, 03 deploy and live run, 04 LLM runs, 05 human review, 06 Vercel, 07 video, 08 README and submission, 09 scope and claims). Summary:
-1. Follow SETUP.md Part B: Xverse on Signet, faucet (X post), deposit in the vault, `pnpm keys`, fund DEPLOYER + RELAYER1 + RELAYER2, `pnpm tachi:check`, `pnpm tachi:deploy -- --yes`, `pnpm tachi:demo`. Expect first-run fixes in the Tachi adapter.
-2. Add LLM keys to .env and run `pnpm demo -- --llm` and `pnpm experiment -- --llm --seeds 1`; quote only measured numbers.
-3. Human review per AI_USAGE.md (court, facets/Extendable, Sig, market, treasury).
-4. ETHGlobal requires a public repo with commit history; this folder has no git (user's rule). Decide how to publish before submission.
-5. Deploy the dashboard to Vercel, record the video (docs/10-video-script.md).
+### Remaining / operational notes
+- `RELAYER1` (`0x837651cbae11b20e20367993d1fe6a0d46679628`) currently has **186 sats** (`RELAYER2` has 10,558 sats, `DEPLOYER` has 4,804 sats); top up `RELAYER1` (~20,000 sats) before running a fresh live Signet LLM demo or enabling `OMERTA_TRY_IT_URL` for live guest transactions.
+- Vercel was superseded by the Azure VM deployment (`https://omerta-agentic.malaysiawest.cloudapp.azure.com`).
 
 ## Decisions (made autonomously while the user slept, 4 Dec)
 - D1 Meta-tx: OpenZeppelin ERC2771Forwarder (`RelayForwarder`) + ERC2771Context in OMT, AgentRegistry, OmertaBond, OmertaMarket, BuyerTreasury, CartelPact. Agents sign ForwardRequests; relayers submit and pay gas. commit/reveal/closeRound/claim* are called by relayers directly (sender irrelevant).
