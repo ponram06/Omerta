@@ -29,9 +29,9 @@ export interface Signal {
 
 let cached: { at: number; s: Omit<Signal, "seller" | "summary"> } | undefined;
 
-/** BTC signal: public price API when LIVE_SIGNAL=1, otherwise a deterministic synthetic one. */
+/** BTC signal: public price API when LIVE_SIGNAL=1 (default on Tachi Signet), otherwise a deterministic synthetic one. */
 async function btcSignal(): Promise<Omit<Signal, "seller" | "summary">> {
-  if (process.env.LIVE_SIGNAL === "1") {
+  if (process.env.LIVE_SIGNAL === "1" || (process.env.LIVE_SIGNAL !== "0" && process.env.CHAIN === "tachi")) {
     if (cached && Date.now() - cached.at < 60_000) return cached.s;
     try {
       const r = await fetch("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd&include_24hr_change=true", {
