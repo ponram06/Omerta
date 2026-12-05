@@ -33,8 +33,8 @@ const PORT = Number(process.env.TRY_IT_PORT ?? 4401);
 const dep = loadDeployment("tachi");
 const reader = makeReader("tachi");
 const om = new Omerta(reader, dep);
-const relayer1 = await makeSender("tachi", reader, "relayer1");
-const relayer2 = await makeSender("tachi", reader, "relayer2");
+const relayer1 = await makeSender("tachi", reader, "RELAYER1");
+const relayer2 = await makeSender("tachi", reader, "RELAYER2");
 
 const buyers = dep.agents.buyers.map((b, i) => ({
   name: b.name,
