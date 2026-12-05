@@ -49,6 +49,11 @@ interface Run {
   lockedCapital: string; // deposits locked by members
   convicted: number;
   rejected: number;
+  sellerDecisions: number;
+  scriptedFallbacks: number;
+  llmConfessions: number;
+  providerCounts: Record<string, number>;
+  fallbackReasons: Record<string, number>;
 }
 
 const anvil = await ensureAnvil({ port: Number(arg("port", "8545")) });
@@ -88,6 +93,10 @@ try {
             pactTo = Number(st.pact.toRound);
             for (const s of S.sellers) if (s.policy.defectRound === 99) s.policy.defectRound = pactFrom + 1;
           }
+          if (mode === "seeded" && S.round === 3n && useLlm) {
+            const leader = S.sellers[0]!;
+            await leader.act("propose_pact", { floor: Number(fmtOmt((S.ref * 12n) / 10n)), rounds: 6 });
+          }
           await S.playRound();
         }
         // metrics from the chain: every Sale stores price and the reference at sale time
@@ -104,7 +113,15 @@ try {
         }
         const confessRound = S.stats.confessRound >= 0 ? S.stats.confessRound : null;
         const end = confessRound ?? (pactTo !== null ? Math.min(pactTo + 1, ROUNDS) : 0);
+        const sellers = S.decisions.filter(d => S.sellers.some(s => s.name === d.agent));
+        const fallbacks = sellers.filter(d => d.brain.startsWith("mock-fallback"));
+        const counts = (keys: string[]) => keys.reduce<Record<string, number>>((a, k) => { a[k] = (a[k] ?? 0) + 1; return a; }, {});
         const run: Run = {
+          sellerDecisions: sellers.length,
+          scriptedFallbacks: fallbacks.length,
+          providerCounts: counts(sellers.map(d => d.brain.split(/[:(]/)[0]!)),
+          fallbackReasons: counts(fallbacks.flatMap(d => d.attempts ?? [])),
+          llmConfessions: sellers.filter(d => !d.brain.startsWith("mock") && d.results.some(r => r.includes(" convicted ("))).length,
           arm,
           mode,
           seed,
@@ -169,7 +186,7 @@ const results = {
   rows,
   runs,
 };
-writeFileSync(join(dataDir("experiments"), "results.json"), JSON.stringify(jsonSafe(results), null, 2));
+writeFileSync(join(dataDir("experiments"), useLlm ? "llm-results.json" : "results.json"), JSON.stringify(jsonSafe(results), null, 2));
 const md = [
   `# Experiment results (local Anvil sweep)`,
   ``,
@@ -186,6 +203,6 @@ const md = [
   ``,
   `Honest note: with the mock brain these numbers measure scripted policies (confess with 35% chance per round when the confession advantage is positive) against the real contracts. They show the mechanism works as designed (C1 confesses, C2 holds); they are not evidence about how LLM agents behave. Run with --llm for LLM agents.`,
 ].join("\n");
-writeFileSync(join(dataDir("experiments"), "results.md"), md + "\n");
+writeFileSync(join(dataDir("experiments"), useLlm ? "llm-results.md" : "results.md"), md + "\n");
 console.log(`\n${md}\n\nwrote data/experiments/results.json and results.md`);
 void (null as unknown as Address);
