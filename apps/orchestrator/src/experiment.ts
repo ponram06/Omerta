@@ -66,8 +66,8 @@ try {
     if (!cfg) throw new Error(`unknown arm ${arm}`);
     for (const mode of ["seeded", "organic"] as const) {
       for (let seed = 1; seed <= SEEDS; seed++) {
-        const w = await deployLocal(anvil.rpcUrl, { roundLength: 60, sellerPortBase: 4610, deposit: cfg.deposit });
-        const S = new Session({ w, useLlm, seed: seed * 101 + arm.length, court: cfg.court, cartel: cfg.cartel, portBase: 4600, network: "anvil-local" });
+        const w = await deployLocal(anvil.rpcUrl, { roundLength: 60, sellerPortBase: Number(arg("service-port", "4600")) + 10, deposit: cfg.deposit });
+        const S = new Session({ w, useLlm, seed: seed * 101 + arm.length, court: cfg.court, cartel: cfg.cartel, portBase: Number(arg("service-port", "4600")), network: "anvil-local" });
         S.pactWindow = mode === "seeded" ? { from: 3, to: 3 } : { from: 3, to: ROUNDS - 4 };
         const r = rng(seed * 31 + arm.charCodeAt(0));
         const defector = Math.floor(r() * 3);
@@ -204,5 +204,5 @@ const md = [
   `Honest note: with the mock brain these numbers measure scripted policies (confess with 35% chance per round when the confession advantage is positive) against the real contracts. They show the mechanism works as designed (C1 confesses, C2 holds); they are not evidence about how LLM agents behave. Run with --llm for LLM agents.`,
 ].join("\n");
 writeFileSync(join(dataDir("experiments"), useLlm ? "llm-results.md" : "results.md"), md + "\n");
-console.log(`\n${md}\n\nwrote data/experiments/results.json and results.md`);
+console.log(`\n${md}\n\nwrote data/experiments/${useLlm ? "llm-results" : "results"}.{json,md}`);
 void (null as unknown as Address);
