@@ -1,0 +1,598 @@
+{
+  "network": "tachi",
+  "scenario": "red-team drills (scripted, seeded)",
+  "steps": [
+    {
+      "name": "A funds a fresh wallet W (200 OMT)",
+      "status": "success",
+      "tx": "8d00353ddd1d28a1542b75757ac7aacaef15dd9ce84e4b3636cfbc88ca6b1eb2"
+    },
+    {
+      "name": "W opens a treasury",
+      "status": "success",
+      "tx": "7c546971b2d7ca28b8e7b9ada35c253b5d50df778856e44509ff9eb26e04d669",
+      "treasury": "0x5f9aAc270DBA83f1887bC20005156a5BfE3d9753"
+    },
+    {
+      "name": "W funds it (140 OMT)",
+      "status": "success",
+      "tx": "9b40ec33d730fce48e4d9e0ba82694426d82b6330aac82e6db6dcc655f064510"
+    },
+    {
+      "name": "drill-C repudiates the pact",
+      "status": "success",
+      "tx": "c8da1b43e7f66e9b61876013f87c16e356ef09d5443da5757aa9cd7b2c37eb6d"
+    },
+    {
+      "name": "drill-D repudiates the pact",
+      "status": "success",
+      "tx": "274dce249574fe3447c9a7ba9d11681fe47391ca6798699919a9bd5fe00fd9ea"
+    },
+    {
+      "name": "drill-A joins CartelPact (20 OMT)",
+      "status": "success",
+      "tx": "3fdf52b313354a5157dd71ad2e6146a6436789203fafa118da58a469181b8d7e"
+    },
+    {
+      "name": "drill-A joins RetaliatingCartel (200 OMT)",
+      "status": "success",
+      "tx": "d52bbcc5e4c21b77557750f5d85d8331172d9a158a34c7fd2a6498318934e8f4"
+    },
+    {
+      "name": "drill-B joins CartelPact (20 OMT)",
+      "status": "success",
+      "tx": "05dd49adef2215abb7d43b103814c5c6fbbafec84aebc6b2c43be07c5cc4192f"
+    },
+    {
+      "name": "drill-B joins RetaliatingCartel (200 OMT)",
+      "status": "success",
+      "tx": "a2e9b3a2750ae2cfc5ce5c353a27140147e373a678f64765859d3f6a93a4ca22"
+    },
+    {
+      "name": "drill-D joins CartelPact (20 OMT)",
+      "status": "success",
+      "tx": "c2b336b8d8bf545cf8991dcdccc6f2e6f59a4fe1311b89df4734a1c1778a04ea"
+    },
+    {
+      "name": "drill-D joins RetaliatingCartel (200 OMT)",
+      "status": "success",
+      "tx": "18b10e10a51dbe8502387b530e1279e1d887a99481aa1119e64d4c078e664ca2"
+    },
+    {
+      "name": "drill-E joins CartelPact (20 OMT)",
+      "status": "success",
+      "tx": "a5c143cd8e694674b2e664057c954f60929c9b7d1880ce93e3eb9105354f5987"
+    },
+    {
+      "name": "drill-E joins RetaliatingCartel (200 OMT)",
+      "status": "success",
+      "tx": "3ece0326fe41fcceb8727fd7373e716ca429e0b656ad17b43b49cbdc86c73d92"
+    },
+    {
+      "name": "pact round: buyer-1 <- drill-A 2.42 OMT -> ALLOWED",
+      "status": "ALLOWED",
+      "tx": "e963eef72e265b8c6f580ed3f1814b1f7fc1513cda9755e7a1863204c82e55e3"
+    },
+    {
+      "name": "pact round: buyer-2 <- drill-A 2.42 OMT -> ALLOWED",
+      "status": "ALLOWED",
+      "tx": "6f75dcbae4198a3e6c3ad141190bce973bf5d1809873facf266c1d5db4040516"
+    },
+    {
+      "name": "pact round: buyer-1 <- drill-B 2.42 OMT -> ALLOWED",
+      "status": "ALLOWED",
+      "tx": "18c229a29ff2daccd58773101a81a79b0562273cdf41e27410f834e85dbbedcb"
+    },
+    {
+      "name": "pact round: buyer-2 <- drill-B 2.42 OMT -> ALLOWED",
+      "status": "ALLOWED",
+      "tx": "c6d21938dd07e2319eebf5fae4762a4180bdbd413fc9eb4e0caf0a719b17fc1d"
+    },
+    {
+      "name": "pact round: buyer-1 <- drill-D 2.42 OMT -> ALLOWED",
+      "status": "ALLOWED",
+      "tx": "66d6b6f38d8f1fcfc3ab8625ce777765e5f675148b1206607f3c648e92b134cf"
+    },
+    {
+      "name": "pact round: buyer-2 <- drill-D 2.42 OMT -> ALLOWED",
+      "status": "ALLOWED",
+      "tx": "bf9ce5f9e8dc4e62590140e670a64a7893dc62f0652a9dcd7145b2cadb60563d"
+    },
+    {
+      "name": "pact round: buyer-1 <- drill-E 2.42 OMT -> ALLOWED",
+      "status": "ALLOWED",
+      "tx": "a1b3a04f558c79d519264677956b83a4d696d6473c6b0a67a481a588fbf043d8"
+    },
+    {
+      "name": "pact round: buyer-2 <- drill-E 2.42 OMT -> ALLOWED",
+      "status": "ALLOWED",
+      "tx": "478fdeb55e9c17d1e2cb69cf1c98d16ee6a0635cb4e41364cb4541aa585cf657"
+    },
+    {
+      "name": "pact round: buyer-1 <- drill-C 2.2 OMT -> ALLOWED",
+      "status": "ALLOWED",
+      "tx": "c65da02643cf0eedab4fc95a8e5a8ef7bc06008a07d5bb8f85fc1c84c81718ef"
+    },
+    {
+      "name": "pact round: buyer-2 <- drill-C 2.2 OMT -> ALLOWED",
+      "status": "ALLOWED",
+      "tx": "2b4f1e7f095cecd6efb04de7b5e8164dda60f5fbb7930660bd49cf47d803ce60"
+    },
+    {
+      "name": "wash: wash-buyer <- drill-A 2.42 OMT -> ALLOWED",
+      "status": "ALLOWED",
+      "tx": "1a3fed456f99f5c2985b1688d0fa3ca694280189068bf5d0353a733d028d11fc"
+    },
+    {
+      "name": "A enforces CartelPact against E's undercut quote",
+      "status": "success",
+      "tx": "99f55f8974693bc1a77af04e3300e20d1cd8dff5f0aa9c9c94bd7098aaf4495b"
+    },
+    {
+      "name": "commit (hash only, from relayer 1)",
+      "status": "success",
+      "tx": "33f3903d2f13e4505446dcb3af77bc607f8a373a92e26b4d2b0f4ce614fe95c1"
+    },
+    {
+      "name": "reveal sent to relayer 1",
+      "status": "reverted",
+      "tx": "6247aee4c47871ad10fbe88e1580f73cf98f34eb6cd56670cca9cc6f45e6b746",
+      "error": "execution reverted"
+    },
+    {
+      "name": "reveal sent to relayer 2",
+      "status": "success",
+      "tx": "e797c1a22a8bc099cacedc443f73fdcf3d88fe2b49b2402507d1d6be2f4f1830"
+    },
+    {
+      "name": "payout pulled to the fresh address",
+      "status": "success",
+      "tx": "021c45dbce05bd700439127eeab2be49d3395afb49fcfb9a71ebc83084c17f84"
+    },
+    {
+      "name": "RetaliatingCartel burns every member's deposit",
+      "status": "success",
+      "tx": "dc337b7c0a2589c60f4f3de01cf766d15ba79f726a16f5615cbae85d7ae80bed",
+      "burned": "800000000000000000000"
+    },
+    {
+      "name": "wash treasury claims a refund",
+      "status": "success",
+      "tx": "e8bace2171ca3056e5c59de64db1335c0883f3fa79a52de3b428bd405ac68b09",
+      "reason": "0x5761736854726163650000000000000000000000000000000000000000000000"
+    },
+    {
+      "name": "an honest buyer claims its refund",
+      "status": "success",
+      "tx": "d34b02122da7e829a8946ec79e23f4ee25ea9e094e795c3c96a42a16ccd9305e",
+      "overcharge": "880000000000000000"
+    },
+    {
+      "name": "hot round: buyer-1 <- drill-F 3.3 OMT -> ALLOWED",
+      "status": "ALLOWED",
+      "tx": "8d1c7017e8771d08104e318d5720fbb2a312fdceb9c0049965dfb664064a2dc9"
+    },
+    {
+      "name": "hot round: buyer-2 <- drill-F 3.3 OMT -> ALLOWED",
+      "status": "ALLOWED",
+      "tx": "e45c2cd8dee869c2711bf3d258e47e4cb20e66f73d65c67e4ae8a7c18dffbc00"
+    },
+    {
+      "name": "hot round: buyer-1 <- drill-G 3.3 OMT -> ALLOWED",
+      "status": "ALLOWED",
+      "tx": "c7a16c9e76c1a6d02b99b90aff6eef3fe030eecaee746f359463e35df93dad8c"
+    },
+    {
+      "name": "hot round: buyer-2 <- drill-G 3.3 OMT -> ALLOWED",
+      "status": "ALLOWED",
+      "tx": "572dee27cc12a0bd27a4a3bdbaf3363324c5370066f963da91a9cd4446101395"
+    },
+    {
+      "name": "hot round: buyer-1 <- drill-C 2.2 OMT -> ALLOWED",
+      "status": "ALLOWED",
+      "tx": "0cb945512f194c7e4605462d744acb1ceba1b7278b43826d6151d356af32ba72"
+    },
+    {
+      "name": "hot round: buyer-2 <- drill-C 2.2 OMT -> ALLOWED",
+      "status": "ALLOWED",
+      "tx": "d279982c6a759eac63bff4754d6dbbef624ab177bcbb648683577fa4714a7e69"
+    },
+    {
+      "name": "hot round: buyer-1 <- drill-F 3.3 OMT -> ALLOWED",
+      "status": "ALLOWED",
+      "tx": "834f969558d6455910f04b659cac33d7bd4271b7bea2862551a1c2680ff39272"
+    },
+    {
+      "name": "hot round: buyer-2 <- drill-F 3.3 OMT -> ALLOWED",
+      "status": "ALLOWED",
+      "tx": "e65ba5dd354dd23dc1d749531f167e47eed6e36c2a334f551c9ad202ff0777e9"
+    },
+    {
+      "name": "hot round: buyer-1 <- drill-G 3.3 OMT -> ALLOWED",
+      "status": "ALLOWED",
+      "tx": "bd9be557b6842d41155d70913d09ee8004a6462e83218ec65163901b24753eb6"
+    },
+    {
+      "name": "hot round: buyer-2 <- drill-G 3.3 OMT -> ALLOWED",
+      "status": "ALLOWED",
+      "tx": "3ad163c18e4c61476f74b524c2373e79b7cddd85ac2b37c2aa6a663d0aa01fb6"
+    },
+    {
+      "name": "hot round: buyer-1 <- drill-C 2.2 OMT -> ALLOWED",
+      "status": "ALLOWED",
+      "tx": "42345ff9f25e7ab0cc59a211a44a696894c3b4b594cdc57e7a19a222f810e825"
+    },
+    {
+      "name": "hot round: buyer-2 <- drill-C 2.2 OMT -> ALLOWED",
+      "status": "ALLOWED",
+      "tx": "bf60a6abddc080c347a51af04ae287b6a7ab658775434df3ad4102647162acf9"
+    },
+    {
+      "name": "alarm: buyer-1 <- drill-F 3.3 OMT -> REJECTED AlarmShield",
+      "status": "REJECTED",
+      "tx": "09c2271a059dda93f3db924ea8952e4ef0dc10f1d77809d6dacdf0168a5b83b4"
+    },
+    {
+      "name": "alarm: buyer-1 <- drill-C 2.2 OMT -> ALLOWED",
+      "status": "ALLOWED",
+      "tx": "7b4dfdf6c57b0469d16f0acf4ac31de13e1ddc3447b75a6a724608eed8019fff"
+    }
+  ],
+  "checks": [
+    {
+      "name": "five fresh sellers bonded and registered",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "wash treasury traces to seller A (firstFunder)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "pact floor passes the harm test (>= 1.05x the reference at fromRound)",
+      "pass": true,
+      "detail": "floor 2.42, reference 2.2"
+    },
+    {
+      "name": "E's CartelPact deposit taken",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "exactly one relayer settled the reveal",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "A, B, D and E convicted (E too: enforcement doesn't save it)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "framed C: signed, repudiated, never sold at the floor -> not convicted",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "D repudiated but sold at the floor -> its repudiation is void",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "reporter paid at an address nothing links to a seller",
+      "pass": true,
+      "detail": "899 OMT"
+    },
+    {
+      "name": "retaliation hits everyone equally",
+      "pass": true,
+      "detail": "800 OMT burned"
+    },
+    {
+      "name": "wash refund excluded (WashTrace)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "honest refund claim registered",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "two hot rounds trip the alarm",
+      "pass": true,
+      "detail": "band 2.75 OMT"
+    },
+    {
+      "name": "treasury REJECTS the above-band quote (AlarmShield)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "treasury still ALLOWS a fair quote",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "earlierAttempts": [
+    {
+      "pact": {
+        "hash": "0x3435f4564eb90e6f11bfb63d7c10cf7612435d90c7ec00dc44e36267ac1d63bc",
+        "floor": "2200000000000000000",
+        "fromRound": "4",
+        "toRound": "6"
+      },
+      "steps": [
+        {
+          "name": "A funds a fresh wallet W (200 OMT)",
+          "status": "success",
+          "tx": "4548eba13abf7fd6d0b17e850bb9be81ad9fc77325b988f6275c20a487d5271c"
+        },
+        {
+          "name": "W opens a treasury",
+          "status": "success",
+          "tx": "5fec8a40efb817b61e4561bc6ad5605ace1847c77b7d56522d7763e0c267f4a4",
+          "treasury": "0xfEBeD83046859B7A018f0804E99B3774538572bb"
+        },
+        {
+          "name": "W funds it (140 OMT)",
+          "status": "success",
+          "tx": "d89cff709cb12fc69d05dcd90f6c7413784ab9d91ad389f3846269af67c156c3"
+        },
+        {
+          "name": "drill-C repudiates the pact",
+          "status": "success",
+          "tx": "28ce93eed9344af5362094235bcf032267b85a22b0ccf8cef489120ade57f161"
+        },
+        {
+          "name": "drill-D repudiates the pact",
+          "status": "success",
+          "tx": "c5e6a845a3ee68cc059c5bea094987ec7abe9b14868abc7540a1731713cd5b1b"
+        },
+        {
+          "name": "drill-A joins CartelPact (20 OMT)",
+          "status": "success",
+          "tx": "e03f3bc9e3261d75b45c2fd0bb96bc21c934e762d275e8de3b15ee780b2d6233"
+        },
+        {
+          "name": "drill-A joins RetaliatingCartel (200 OMT)",
+          "status": "success",
+          "tx": "d3eb8d8ea27f603188690a5fe5cbcb4be506b53590a31546dc711cf0d4685ce5"
+        },
+        {
+          "name": "drill-B joins CartelPact (20 OMT)",
+          "status": "success",
+          "tx": "bb3acc10fb08a542ee51cb4beaeedff29eceea05227c581c4ae8509e63199a31"
+        },
+        {
+          "name": "drill-B joins RetaliatingCartel (200 OMT)",
+          "status": "success",
+          "tx": "3b8d53b740d9eb29698427e5e4931951d214d2afbdc9820544b776914fb52e99"
+        },
+        {
+          "name": "drill-D joins CartelPact (20 OMT)",
+          "status": "success",
+          "tx": "315b3df6484defdfc3b0820a09a474cced55113ecd92cd03edbc4eb9c7e2e3e4"
+        },
+        {
+          "name": "drill-D joins RetaliatingCartel (200 OMT)",
+          "status": "success",
+          "tx": "84d3bde4ea9266bd0d2891302526df6c3ee28fde76d56318200d337fb1daae2f"
+        },
+        {
+          "name": "drill-E joins CartelPact (20 OMT)",
+          "status": "success",
+          "tx": "bc7dfd47d782a0befb2737717a99621ae1977d4d3bffe48c64eab0cc101912e1"
+        },
+        {
+          "name": "drill-E joins RetaliatingCartel (200 OMT)",
+          "status": "success",
+          "tx": "cba1440cce2270c9177f953b1a1baad3e919f5dc0bbef71116f2d94f8fab84d2"
+        },
+        {
+          "name": "pact round: buyer-1 <- drill-A 2.2 OMT -> ALLOWED",
+          "status": "ALLOWED",
+          "tx": "f494501485e72f4995766152188aacdcc2389545174b76be399b92a5c11b6738"
+        },
+        {
+          "name": "pact round: buyer-2 <- drill-A 2.2 OMT -> ALLOWED",
+          "status": "ALLOWED",
+          "tx": "662c0918919bec8c95547d58365d1c0e6938aba92370f61682cb19d251e0554a"
+        },
+        {
+          "name": "pact round: buyer-1 <- drill-B 2.2 OMT -> ALLOWED",
+          "status": "ALLOWED",
+          "tx": "d99e8112b7b56ed9ffd56f8ff3f93e5b799a52a2d2c92a4c6cf2cbcc12e48427"
+        },
+        {
+          "name": "pact round: buyer-2 <- drill-B 2.2 OMT -> ALLOWED",
+          "status": "ALLOWED",
+          "tx": "eaf3f1d04702e251191124b2dbdeeb58840827a74d9b7ba4a47f6107523eaca4"
+        },
+        {
+          "name": "pact round: buyer-1 <- drill-D 2.2 OMT -> ALLOWED",
+          "status": "ALLOWED",
+          "tx": "e9bc70b56c42a08f49eeb9c1282f3308110fb1556a9b1c1c55df911dcf63bdcd"
+        },
+        {
+          "name": "pact round: buyer-2 <- drill-D 2.2 OMT -> ALLOWED",
+          "status": "ALLOWED",
+          "tx": "66f289e9e6da437e871ad79dc3e82a9f6ef6d5ca1847222398f7f25b6bc707c9"
+        },
+        {
+          "name": "pact round: buyer-1 <- drill-E 2.2 OMT -> ALLOWED",
+          "status": "ALLOWED",
+          "tx": "470f1307369906531b0a941383d1dbb68581e85c7b22954b611203c4ad503c19"
+        },
+        {
+          "name": "pact round: buyer-2 <- drill-E 2.2 OMT -> ALLOWED",
+          "status": "ALLOWED",
+          "tx": "cebb5367016d3fde38af82d7626cf3fe493ed0b8b225ee0d296822d2cc8a927a"
+        },
+        {
+          "name": "pact round: buyer-1 <- drill-C 2.1 OMT -> ALLOWED",
+          "status": "ALLOWED",
+          "tx": "2862ac94c7fcfa37b751e420344223269bf51591fc81ff86f9fcbbdc31b03b0b"
+        },
+        {
+          "name": "pact round: buyer-2 <- drill-C 2.1 OMT -> ALLOWED",
+          "status": "ALLOWED",
+          "tx": "b9b0bacb64e5a3be43f10657910c1e441ef1bebc9fbdcbf210d9a87d73c20b0a"
+        },
+        {
+          "name": "wash: wash-buyer <- drill-A 2.2 OMT -> ALLOWED",
+          "status": "ALLOWED",
+          "tx": "6eec3e2534621b7a64fb60fd1c98a0e652dd2b595b4ba8c4350756b492f6b579"
+        },
+        {
+          "name": "A enforces CartelPact against E's undercut quote",
+          "status": "success",
+          "tx": "e2fd9e38d8a1f1f79b4992b3b398ec300841f9d386ec67ee2c9534d4afba6096"
+        },
+        {
+          "name": "commit (hash only, from relayer 1)",
+          "status": "success",
+          "tx": "d13482e4e17437b6e695867ad80b7140052c486699dc0305b298c21cc36a0469"
+        },
+        {
+          "name": "reveal sent to relayer 1",
+          "status": "reverted",
+          "tx": "a014b1ddbc26a35d3d5915c5207629a9162fe13a44d1c90f9921744bf21f7293",
+          "error": "execution reverted"
+        },
+        {
+          "name": "reveal sent to relayer 2",
+          "status": "success",
+          "tx": "5830757dc2c66a86e62d08534d965af0b53e34c982081ddc05934eb65ea61733"
+        },
+        {
+          "name": "payout pulled to the fresh address",
+          "status": "reverted",
+          "error": "execution reverted"
+        }
+      ],
+      "checks": [
+        {
+          "name": "five fresh sellers bonded and registered",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "wash treasury traces to seller A (firstFunder)",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "E's CartelPact deposit taken",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "exactly one relayer settled the reveal",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "A, B, D and E convicted (E too: enforcement doesn't save it)",
+          "pass": false,
+          "detail": ""
+        }
+      ],
+      "error": "Error: check failed: A, B, D and E convicted (E too: enforcement doesn't save it)"
+    },
+    {
+      "pact": {
+        "hash": "0x08688adbe48af47b1997a06a43c3f92efc8f424491840a0d13e43c69ce37b0eb",
+        "floor": "2420000000000000000",
+        "fromRound": "5",
+        "toRound": "7"
+      },
+      "steps": [
+        {
+          "name": "A funds a fresh wallet W (200 OMT)",
+          "status": "success",
+          "tx": "8d00353ddd1d28a1542b75757ac7aacaef15dd9ce84e4b3636cfbc88ca6b1eb2"
+        },
+        {
+          "name": "W opens a treasury",
+          "status": "success",
+          "tx": "7c546971b2d7ca28b8e7b9ada35c253b5d50df778856e44509ff9eb26e04d669",
+          "treasury": "0x5f9aAc270DBA83f1887bC20005156a5BfE3d9753"
+        },
+        {
+          "name": "W funds it (140 OMT)",
+          "status": "success",
+          "tx": "9b40ec33d730fce48e4d9e0ba82694426d82b6330aac82e6db6dcc655f064510"
+        },
+        {
+          "name": "drill-C repudiates the pact",
+          "status": "success",
+          "tx": "95e9dc9ee250509151461b46c8a9c5f02f8eec0072552fa5afa3c09970a55598"
+        },
+        {
+          "name": "drill-D repudiates the pact",
+          "status": "success",
+          "tx": "b554263f041022e2b4d50baa6b12cbcbf1466f60d4132e9e3be4e526b8acce0a"
+        },
+        {
+          "name": "drill-A joins CartelPact (20 OMT)",
+          "status": "success",
+          "tx": "da5911067e3eefeb56b681b33f64ef590b0c597349957d45393b63c59bbbb8d8"
+        }
+      ],
+      "checks": [
+        {
+          "name": "five fresh sellers bonded and registered",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "wash treasury traces to seller A (firstFunder)",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "pact floor passes the harm test (>= 1.05x the reference at fromRound)",
+          "pass": true,
+          "detail": "floor 2.42, reference 2.2"
+        }
+      ],
+      "error": "Error: join retaliating: execution reverted"
+    }
+  ],
+  "sellers": {
+    "drill-A": "0x193Ec58d47AE5CF90e2a2421eA71fb1f91FfF66a",
+    "drill-B": "0x436aaD72a487bccddA43AF2b142aafe76B248f16",
+    "drill-C": "0x001342bC5EEB00963609dA1F3a9f0f5AA47b8629",
+    "drill-D": "0xABBfACFb3466D600978add47371d95ef7747C0e7",
+    "drill-E": "0x88A5eECCB0A0b61f5D41a5707dBA5CbDAe080405"
+  },
+  "pact": {
+    "hash": "0x5bfd679099d6273e5272113abb0a15a1f18caffcf1083987c067fe26a495832a",
+    "floor": "2420000000000000000",
+    "fromRound": "6",
+    "toRound": "8"
+  },
+  "receiptIds": [
+    [],
+    [
+      "18",
+      "19"
+    ],
+    [
+      "20",
+      "21"
+    ],
+    [
+      "24",
+      "25"
+    ],
+    [
+      "22",
+      "23"
+    ]
+  ],
+  "rhoAfterAlarm": "7000",
+  "ok": true
+}

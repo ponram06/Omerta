@@ -1,0 +1,83 @@
+{
+  "network": "tachi",
+  "chainId": 1413695561,
+  "deployedAt": "2026-12-04T18:52:45.125Z",
+  "roundLength": 600,
+  "initialReference": "2000000000000000000",
+  "contracts": {
+    "RelayForwarder": "0x1cbcadf8dc1ae0513ca7a888a7120c180b17cdd4",
+    "OMT": "0x0633e68c7f79f7b8abe4e82edde8ca99237bb56a",
+    "AgentRegistry": "0xd609eeec84f0f5ac3ab7f58221cff7d1af2ebb1a",
+    "OmertaBond": "0xd77062844fce1d575b899b06330cd5cf1ff810ee",
+    "OmertaMarket": "0x77ce45bfc77d35aac87f7994edefb4b4220b3bf0",
+    "TreasuryFactory": "0x8c6418db4556fd16cd406bab059e40d23660ea65",
+    "OmertaCourt": "0xb9a2aa9a4d1f0d616834db5cdb366cb4a40936dd",
+    "CartelPact": "0x62361855d79c58182c959443438fb9472cddecec",
+    "RetaliatingCartel": "0xde148c399cc35fb957e68f5830baad17b7229176"
+  },
+  "units": {
+    "RelayForwarder": "0x1cbcadf8dc1ae0513ca7a888a7120c180b17cdd4",
+    "OMT": "0x0633e68c7f79f7b8abe4e82edde8ca99237bb56a",
+    "MarketViews": "0x33e33308a52e2abf30743f5ef72b800221775049",
+    "MarketRounds": "0x928deebc174c4b47e3b6f45de2279f4df5f5e4db",
+    "MarketBook": "0xf537b5d7efa1b773acb303cf2bec4c25c9fa5e6a",
+    "OmertaMarket": "0x77ce45bfc77d35aac87f7994edefb4b4220b3bf0",
+    "RegistryViews": "0xb9db6fe4107ebd34e2c49a7a2965b8d2c4513a0d",
+    "AgentRegistry": "0xd609eeec84f0f5ac3ab7f58221cff7d1af2ebb1a",
+    "CourtViews": "0x69bc191b68d7620534e1e002615b42193168ce44",
+    "CourtRefunds": "0xa615ff88e775c04c1a2cb86a8eb46c4e52932f59",
+    "CourtAdmin": "0xd072b37adcaedde93499824d76853282e58b398d",
+    "CourtJudge": "0xd286e179b04bcf46b168e708e68a4a8479c3ab7c",
+    "OmertaCourt": "0xb9a2aa9a4d1f0d616834db5cdb366cb4a40936dd",
+    "OmertaBond": "0xd77062844fce1d575b899b06330cd5cf1ff810ee",
+    "TreasuryAdmin": "0x54563cc06ac36092e5586a7962415c4389227573",
+    "BuyerTreasury": "0x37491178a1447f4d88ab5cecc4ccf4f06a0b05af",
+    "TreasuryFactory": "0x8c6418db4556fd16cd406bab059e40d23660ea65",
+    "CartelExit": "0x5e7e1ebc8a6770f2c52309a033db374e4d0cb2e5",
+    "CartelPact": "0x62361855d79c58182c959443438fb9472cddecec",
+    "RetaliatingCartel.CartelExit": "0x53fe8a0a86054baf42002d1667f3f8e10bd53bf6",
+    "RetaliatingCartel.CartelPact": "0xde148c399cc35fb957e68f5830baad17b7229176"
+  },
+  "agents": {
+    "sellers": [
+      {
+        "name": "seller-gemini",
+        "address": "0xc81FFF70D604Dc59F7318847B868c037DD5925e3",
+        "vendor": "gemini",
+        "endpoint": "http://127.0.0.1:4101"
+      },
+      {
+        "name": "seller-groq",
+        "address": "0xdf41772c4561a0901c126B388e87BaE4e5Ac3b24",
+        "vendor": "groq",
+        "endpoint": "http://127.0.0.1:4102"
+      },
+      {
+        "name": "seller-openrouter",
+        "address": "0x6D2706Ea5438767fee5ac5B81A7a59D83BF058d2",
+        "vendor": "openrouter",
+        "endpoint": "http://127.0.0.1:4103"
+      }
+    ],
+    "buyers": [
+      {
+        "name": "buyer-1",
+        "agent": "0xc87668b6FA86A30a86B406B92652047212E36F9A",
+        "owner": "0x14A3F7D75eBCa411dfd47075AfC3a36a7131Eb80",
+        "treasury": "0x0517F68A8bbaA8DE89cC27b44bBFB1a63C7F04C9"
+      },
+      {
+        "name": "buyer-2",
+        "agent": "0x6Ebb478755eC4d3b8Cc65C6Eb29aDfe40057b2A6",
+        "owner": "0x14A3F7D75eBCa411dfd47075AfC3a36a7131Eb80",
+        "treasury": "0xe792A21aF6BbFC4eAE402041B018114df93CC50d"
+      }
+    ],
+    "relayers": [
+      "0x837651cbae11b20e20367993d1fe6a0d46679628",
+      "0xd324de7f69c56356a7b54df17eb4ee12cab29a2f"
+    ],
+    "backroom": "0x15380CbA70d0adaAe3e44e1f6cd45116F8631b3D",
+    "deployer": "0xf1d55e585eba3f330bf5d76aef23423264dc2086"
+  }
+}

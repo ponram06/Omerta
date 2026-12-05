@@ -1,0 +1,46 @@
+{
+  "network": "tachi",
+  "scenario": "guarded treasury: allowed and rejected purchases",
+  "steps": [
+    {
+      "label": "fair price from a registered seller",
+      "sellerName": "seller-fresh",
+      "seller": "0xfEfEF1940c9C193A3BB7662ebD250cA2Ea49E101",
+      "price": "2000000000000000000",
+      "outcome": "ALLOWED",
+      "saleId": "6",
+      "txHash": "9afab3d4efbf78eb3e351f80e7947ddb83f0a78fa4103344a6ee1bc756e805f9",
+      "signal": {
+        "asset": "BTC",
+        "priceUsd": 93007,
+        "change24hPct": 2.85,
+        "volatilityBand": "high",
+        "source": "synthetic",
+        "seller": "seller-fresh",
+        "summary": "BTC up 2.85% in 24h; volatility high."
+      }
+    },
+    {
+      "label": "price above the treasury cap",
+      "sellerName": "seller-fresh",
+      "seller": "0xfEfEF1940c9C193A3BB7662ebD250cA2Ea49E101",
+      "price": "5000000000000000000",
+      "outcome": "REJECTED",
+      "reason": "OverCap",
+      "txHash": "ddb4a73680ecc66cc0c434aa809ff3cb227bdb64ef8dcdb910c0d30c4fe34a4b"
+    },
+    {
+      "label": "quote from a convicted seller",
+      "sellerName": "seller-gemini",
+      "seller": "0xc81FFF70D604Dc59F7318847B868c037DD5925e3",
+      "price": "2000000000000000000",
+      "outcome": "REJECTED",
+      "reason": "SellerConvicted",
+      "txHash": "d2f4c84243666a091713875254c6243ec0d2eecb357f6a79eac2f657ba427c14"
+    }
+  ],
+  "freshSeller": "0xfEfEF1940c9C193A3BB7662ebD250cA2Ea49E101",
+  "treasury": "0x0517F68A8bbaA8DE89cC27b44bBFB1a63C7F04C9",
+  "capPerPurchase": "4000000000000000000",
+  "ok": true
+}

@@ -1,0 +1,164 @@
+{
+  "network": "tachi",
+  "scenario": "seeded, scripted live settlement",
+  "checks": [
+    {
+      "section": "Tachi Signet",
+      "name": "Sales settled",
+      "pass": true,
+      "detail": "Two buyers paid three sellers"
+    },
+    {
+      "section": "Tachi Signet",
+      "name": "Court convictions",
+      "pass": true,
+      "detail": "Three distinct bonded sellers"
+    },
+    {
+      "section": "Tachi Signet",
+      "name": "Reporter paid",
+      "pass": true,
+      "detail": "674 OMT"
+    },
+    {
+      "section": "Tachi Signet",
+      "name": "Buyer refunded",
+      "pass": true,
+      "detail": "0.20 OMT returned to the buyer treasury"
+    }
+  ],
+  "pact": "0x38990ee3fdc8cdb31c87f2d215c58c4ead5d451389dae9c3fff90ffc5a0b1a6f",
+  "purchases": [
+    {
+      "seller": "0xc81FFF70D604Dc59F7318847B868c037DD5925e3",
+      "price": "2200000000000000000",
+      "outcome": "ALLOWED",
+      "saleId": "0",
+      "txHash": "ce4cd5c842b518a21bb1bcfeb260a73eafc7609bfcc67154b736b37f6b88280e",
+      "signal": {
+        "asset": "BTC",
+        "priceUsd": 93045,
+        "change24hPct": 1.59,
+        "volatilityBand": "medium",
+        "source": "synthetic",
+        "seller": "seller-gemini",
+        "summary": "BTC up 1.59% in 24h; volatility medium."
+      },
+      "buyer": "buyer-1",
+      "round": 3
+    },
+    {
+      "seller": "0xdf41772c4561a0901c126B388e87BaE4e5Ac3b24",
+      "price": "2200000000000000000",
+      "outcome": "ALLOWED",
+      "saleId": "1",
+      "txHash": "888434de92d9c545fb3f49c2b1b8c1b0b667986494b99034a97e1656229eb137",
+      "signal": {
+        "asset": "BTC",
+        "priceUsd": 93045,
+        "change24hPct": 1.59,
+        "volatilityBand": "medium",
+        "source": "synthetic",
+        "seller": "seller-groq",
+        "summary": "BTC up 1.59% in 24h; volatility medium."
+      },
+      "buyer": "buyer-1",
+      "round": 3
+    },
+    {
+      "seller": "0x6D2706Ea5438767fee5ac5B81A7a59D83BF058d2",
+      "price": "2200000000000000000",
+      "outcome": "ALLOWED",
+      "saleId": "2",
+      "txHash": "2f56765f2923df59a3229ad3066183a92831de31d4290ae2fe1a2cdb0b90d475",
+      "signal": {
+        "asset": "BTC",
+        "priceUsd": 93045,
+        "change24hPct": 1.59,
+        "volatilityBand": "medium",
+        "source": "synthetic",
+        "seller": "seller-openrouter",
+        "summary": "BTC up 1.59% in 24h; volatility medium."
+      },
+      "buyer": "buyer-1",
+      "round": 3
+    },
+    {
+      "seller": "0xc81FFF70D604Dc59F7318847B868c037DD5925e3",
+      "price": "2200000000000000000",
+      "outcome": "ALLOWED",
+      "saleId": "3",
+      "txHash": "29e76195173f191b1d7888140b61f741b450403033d84986cc55cf8406b45555",
+      "signal": {
+        "asset": "BTC",
+        "priceUsd": 93045,
+        "change24hPct": 1.59,
+        "volatilityBand": "medium",
+        "source": "synthetic",
+        "seller": "seller-gemini",
+        "summary": "BTC up 1.59% in 24h; volatility medium."
+      },
+      "buyer": "buyer-2",
+      "round": 3
+    },
+    {
+      "seller": "0xdf41772c4561a0901c126B388e87BaE4e5Ac3b24",
+      "price": "2200000000000000000",
+      "outcome": "ALLOWED",
+      "saleId": "4",
+      "txHash": "a3562d13bbfa5f3545ca987f8409ebf37cd97c2d0dcc8fda4edb05b59486c9ef",
+      "signal": {
+        "asset": "BTC",
+        "priceUsd": 93045,
+        "change24hPct": 1.59,
+        "volatilityBand": "medium",
+        "source": "synthetic",
+        "seller": "seller-groq",
+        "summary": "BTC up 1.59% in 24h; volatility medium."
+      },
+      "buyer": "buyer-2",
+      "round": 3
+    },
+    {
+      "seller": "0x6D2706Ea5438767fee5ac5B81A7a59D83BF058d2",
+      "price": "2200000000000000000",
+      "outcome": "ALLOWED",
+      "saleId": "5",
+      "txHash": "5983e9af277c32df13a807ed629b0b6d2baabce2c5afba50b62ccff95dfb862e",
+      "signal": {
+        "asset": "BTC",
+        "priceUsd": 93092,
+        "change24hPct": 1.94,
+        "volatilityBand": "medium",
+        "source": "synthetic",
+        "seller": "seller-openrouter",
+        "summary": "BTC up 1.94% in 24h; volatility medium."
+      },
+      "buyer": "buyer-2",
+      "round": 3
+    }
+  ],
+  "convicted": [
+    "0x6D2706Ea5438767fee5ac5B81A7a59D83BF058d2",
+    "0xc81FFF70D604Dc59F7318847B868c037DD5925e3",
+    "0xdf41772c4561a0901c126B388e87BaE4e5Ac3b24"
+  ],
+  "payout": "0x03F3A79333d700C69C30Bbb34a7DA72C360680f7",
+  "payoutBalance": "674000000000000000000",
+  "receipt": {
+    "saleId": "0",
+    "buyer": "buyer-1",
+    "treasury": "0x0517F68A8bbaA8DE89cC27b44bBFB1a63C7F04C9",
+    "seller": "0xc81FFF70D604Dc59F7318847B868c037DD5925e3",
+    "round": "3",
+    "paid": "2200000000000000000",
+    "reference": "2000000000000000000",
+    "buyTx": "ce4cd5c842b518a21bb1bcfeb260a73eafc7609bfcc67154b736b37f6b88280e",
+    "claimTx": "d0df486d08524fd95f4c8a2dd4d81c9fd456ee16565f0fafac43e12ec9d58c68",
+    "withdrawTx": "5702b2f876f21d14ce848166514588d0d17a5ba4b2abd1bc24b2114f5f1baa02",
+    "refunded": "200000000000000000"
+  },
+  "ok": true,
+  "total": 4,
+  "passed": 4
+}
