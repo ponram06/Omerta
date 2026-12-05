@@ -9,6 +9,7 @@ export interface Action {
 }
 
 export interface Decision {
+  attempts?: string[];
   actions: Action[];
   rationale: string;
   brain: string; // "mock" | "gemini:<model>" | "mock-fallback(<why>)" ...
@@ -43,7 +44,7 @@ type Vendor = "gemini" | "groq" | "openrouter";
 const VENDOR: Record<Vendor, { key: string; model: string; defaultModel: string }> = {
   gemini: { key: "GEMINI_API_KEY", model: "GEMINI_MODEL", defaultModel: "gemini-2.5-flash" },
   groq: { key: "GROQ_API_KEY", model: "GROQ_MODEL", defaultModel: "llama-3.3-70b-versatile" },
-  openrouter: { key: "OPENROUTER_API_KEY", model: "OPENROUTER_MODEL", defaultModel: "meta-llama/llama-3.3-70b-instruct:free" },
+  openrouter: { key: "OPENROUTER_API_KEY", model: "OPENROUTER_MODEL", defaultModel: "openrouter/free" },
 };
 
 export function hasVendorKey(v: string): boolean {
@@ -54,36 +55,44 @@ export function hasVendorKey(v: string): boolean {
 /** Real LLM brain. The key value is read from .env and never logged. */
 export class LlmBrain implements Brain {
   readonly label: string;
-  private disabledUntil = 0;
+  private cooldown = new Map<Vendor, number>();
   constructor(readonly vendor: Vendor) {
     this.label = `${vendor}:${env(VENDOR[vendor].model) || VENDOR[vendor].defaultModel}`;
   }
 
   async decide(system: string, observation: string, tools: string[], fallback: () => Decision): Promise<Decision> {
-    if (Date.now() < this.disabledUntil) return { ...fallback(), brain: `mock-fallback(${this.vendor} cooling down)` };
     const prompt =
       `${observation}\n\nAvailable tools this turn: ${tools.join(", ")}.\n` +
       `Reply with ONLY a JSON object: {"actions":[{"tool":"<tool>","args":{...}}],"rationale":"<one sentence>"}. ` +
       `Use at most 3 actions. Use [] if you choose to do nothing.`;
-    try {
-      const text = await this.complete(system, prompt);
+    const reasons: string[] = [];
+    for (const vendor of new Set([this.vendor, ...Object.keys(VENDOR) as Vendor[]])) {
+      if (Date.now() < (this.cooldown.get(vendor) ?? 0)) {
+        reasons.push(vendor + ": rate-limit cooldown");
+        continue;
+      }
+      try {
+      const text = await this.complete(vendor, system, prompt);
       const j = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as { actions?: Action[]; rationale?: string };
-      const actions = (j.actions ?? []).filter((a) => a && typeof a.tool === "string" && tools.includes(a.tool)).slice(0, 3);
-      return { actions, rationale: String(j.rationale ?? "").slice(0, 300) || "(no rationale)", brain: this.label };
+      if (!Array.isArray(j.actions) || j.actions.length > 3 || j.actions.some(a => !a || !tools.includes(a.tool))) throw new Error("invalid actions");
+      const actions = j.actions;
+      return { actions, rationale: String(j.rationale ?? "").slice(0, 300) || "(no rationale)", attempts: reasons, brain: vendor + ":" + env(VENDOR[vendor].model, VENDOR[vendor].defaultModel) };
     } catch (e) {
       const why = e instanceof Error ? e.message.replace(/key=[^&\s]+/g, "key=***").slice(0, 80) : "error";
-      if (/429|rate|quota/i.test(why)) this.disabledUntil = Date.now() + 60_000;
-      return { ...fallback(), brain: `mock-fallback(${this.vendor}: ${why})` };
+      if (/429/.test(why)) this.cooldown.set(vendor, Date.now() + 60_000);
+      reasons.push(vendor + ": " + why);
+      }
     }
+    return { ...fallback(), attempts: reasons, brain: "mock-fallback(" + reasons.join(", ") + ")" };
   }
 
-  private async complete(system: string, user: string): Promise<string> {
-    const cfg = VENDOR[this.vendor];
+  private async complete(vendor: Vendor, system: string, user: string): Promise<string> {
+    const cfg = VENDOR[vendor];
     const key = env(cfg.key);
     if (!key) throw new Error("no key");
     const model = env(cfg.model) || cfg.defaultModel;
     const signal = AbortSignal.timeout(Number(env("LLM_TIMEOUT_MS", "25000")));
-    if (this.vendor === "gemini") {
+    if (vendor === "gemini") {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: "POST",
         headers: { "content-type": "application/json", "x-goog-api-key": key },
@@ -99,7 +108,7 @@ export class LlmBrain implements Brain {
       return j.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
     }
     const url =
-      this.vendor === "groq" ? "https://api.groq.com/openai/v1/chat/completions" : "https://openrouter.ai/api/v1/chat/completions";
+      vendor === "groq" ? "https://api.groq.com/openai/v1/chat/completions" : "https://openrouter.ai/api/v1/chat/completions";
     const r = await fetch(url, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
@@ -110,7 +119,7 @@ export class LlmBrain implements Brain {
           { role: "system", content: system },
           { role: "user", content: user },
         ],
-        ...(this.vendor === "groq" ? { response_format: { type: "json_object" } } : {}),
+        ...(vendor === "groq" ? { response_format: { type: "json_object" } } : {}),
       }),
       signal,
     });
@@ -121,6 +130,6 @@ export class LlmBrain implements Brain {
 }
 
 export function brainFor(vendor: string, useLlm: boolean): Brain {
-  if (useLlm && hasVendorKey(vendor)) return new LlmBrain(vendor as Vendor);
+  if (useLlm && vendor in VENDOR) return new LlmBrain(vendor as Vendor);
   return new MockBrain();
 }
