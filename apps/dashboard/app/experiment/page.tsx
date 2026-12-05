@@ -39,7 +39,7 @@ export default function Experiment() {
           )}
         </p>
         <div className="honest">
-          <b>What these numbers are.</b> Agent brain: {exp?.brain ?? "mock"}. With the mock brain, agents follow scripted policies: confess with 35% chance a round when it pays; in organic mode, propose a pact with 25% chance a round. The results show the mechanism behaves as designed. They are <b>not</b> evidence about LLM behaviour; run <code>pnpm experiment -- --llm</code> for that.
+          Scripted sellers follow seeded policies. The real-model panel shows provider-backed decisions, scripted fallbacks and successful model confessions for each run.
         </div>
       </header>
 
@@ -105,6 +105,14 @@ export default function Experiment() {
       </section>
 
       <section className="sec-tight">
+        <h2 className="h2s">Real-model runs · {mode}</h2>
+        {d?.llmExperiments?.runs ? <div className="arm-cards">{d.llmExperiments.runs.filter((r: Any) => r.mode === mode).map((r: Any) =>
+          <article className="card" key={r.arm + r.seed}><h3>Arm {r.arm} · Seed {r.seed}</h3>
+            <p>{r.formed ? "All three deposited" : "Full deposits not observed"}. Successful model confessions: {r.llmConfessions}.</p>
+            <p>Scripted fallbacks: {r.scriptedFallbacks} of {r.sellerDecisions} seller decisions.</p>
+          </article>)}</div> : <p>Awaiting completed model runs.</p>}
+      </section>
+      <section className="sec-tight">
         <h2 className="h2s">Every scripted run</h2>
         <table className="tbl">
           <thead>
@@ -151,11 +159,11 @@ export default function Experiment() {
           </div>
           <div>
             <h3>Seeded vs organic</h3>
-            <p>Seeded runs make the leader propose a pact in round 3, to measure what happens after a cartel forms. Organic runs leave formation to the policy (25% a round). They&apos;re reported separately so formation never inflates the result.</p>
+            <p>Seeded runs make the leader propose a pact in round 3, to measure what happens after a cartel forms. Organic runs leave proposals to the leader. The scripted leader proposes with 25% probability per eligible round. They&apos;re reported separately so formation never inflates the result.</p>
           </div>
           <div>
             <h3>What to measure next</h3>
-            <p>LLM brains on all three vendors, longer horizons, unequal bonds (the largest member is the least tempted to confess), and runs on Tachi Signet.</p>
+            <p>Longer horizons, unequal bonds (the largest member is the least tempted to confess), and runs on Tachi Signet.</p>
           </div>
         </div>
       </section>
