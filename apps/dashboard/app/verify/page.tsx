@@ -10,28 +10,40 @@ import { useOmerta } from "../providers";
 const lc = (v: unknown) => String(v ?? "").toLowerCase();
 
 function VerifyInner() {
-  const { d, evs } = useOmerta();
+  const { d, evs, run1, run1Evs } = useOmerta();
   const params = useSearchParams();
-  const nm = useMemo(() => nameBook(d), [d]);
+  const nm = useMemo(() => {
+    const n2 = nameBook(d);
+    const n1 = nameBook(run1);
+    return (a: unknown) => {
+      const v = n2(a);
+      return v.includes("…") ? n1(a) : v;
+    };
+  }, [d, run1]);
 
   const knownPacts = useMemo(() => {
-    const seen = new Map<string, { pactHash: string; members: string[]; verdict?: Ev; joinedAt: number }>();
-    for (const e of evs) {
-      const h = e.args?.pactHash as string | undefined;
-      if (!h) continue;
-      if (e.event === "PactJoined" || e.event === "PactConvicted" || e.event === "Convicted") {
-        const cur = seen.get(h) ?? { pactHash: h, members: [], joinedAt: e.blockNumber };
-        if (e.event === "PactJoined" && e.contract !== "RetaliatingCartel") {
-          const m = String(e.args.member);
-          if (!cur.members.includes(m)) cur.members.push(m);
+    const seen = new Map<string, { pactHash: string; members: string[]; verdict?: Ev; joinedAt: number; runLabel: string }>();
+    for (const [label, list] of [
+      ["Run 2 (live)", evs],
+      ["Run 1 (5 Dec)", run1Evs],
+    ] as const) {
+      for (const e of list) {
+        const h = e.args?.pactHash as string | undefined;
+        if (!h) continue;
+        if (e.event === "PactJoined" || e.event === "PactConvicted" || e.event === "Convicted") {
+          const cur = seen.get(h) ?? { pactHash: h, members: [], joinedAt: e.blockNumber, runLabel: label };
+          if (e.event === "PactJoined" && e.contract !== "RetaliatingCartel") {
+            const m = String(e.args.member);
+            if (!cur.members.includes(m)) cur.members.push(m);
+          }
+          if (e.event === "PactConvicted") cur.verdict = e;
+          cur.joinedAt = Math.min(cur.joinedAt, e.blockNumber);
+          seen.set(h, cur);
         }
-        if (e.event === "PactConvicted") cur.verdict = e;
-        cur.joinedAt = Math.min(cur.joinedAt, e.blockNumber);
-        seen.set(h, cur);
       }
     }
     return [...seen.values()].sort((a, b) => b.joinedAt - a.joinedAt);
-  }, [evs]);
+  }, [evs, run1Evs]);
 
   const initialQuery = params.get("pact") ?? "";
   const [input, setInput] = useState(initialQuery);
@@ -44,13 +56,18 @@ function VerifyInner() {
 
   const report = useMemo(() => {
     if (!target) return null;
-    const joined = evs.filter((e) => e.event === "PactJoined" && e.contract !== "RetaliatingCartel" && lc(e.args?.pactHash) === target);
-    const verdict = evs.find((e) => e.event === "PactConvicted" && lc(e.args?.pactHash) === target);
-    const convicted = evs.filter((e) => e.event === "Convicted" && lc(e.args?.pactHash) === target);
-    const repudiated = evs.filter((e) => e.event === "Repudiated" && lc(e.args?.pactHash) === target);
-    const enforced = evs.filter((e) => e.event === "PactEnforced" && lc(e.args?.pactHash) === target);
+    const inRun2 = evs.some((e) => lc(e.args?.pactHash) === target);
+    const activeEvs = inRun2 ? evs : run1Evs.some((e) => lc(e.args?.pactHash) === target) ? run1Evs : evs;
+    const activeData = inRun2 ? d : run1 ?? d;
+    const runLabel = inRun2 ? "Signet run 2 (0xd250…)" : run1Evs.some((e) => lc(e.args?.pactHash) === target) ? "Signet run 1 (0x77ce…)" : (d?.network ?? "chain");
 
-    const backroomMsg = ((d?.backroom ?? []) as Any[]).find(
+    const joined = activeEvs.filter((e) => e.event === "PactJoined" && e.contract !== "RetaliatingCartel" && lc(e.args?.pactHash) === target);
+    const verdict = activeEvs.find((e) => e.event === "PactConvicted" && lc(e.args?.pactHash) === target);
+    const convicted = activeEvs.filter((e) => e.event === "Convicted" && lc(e.args?.pactHash) === target);
+    const repudiated = activeEvs.filter((e) => e.event === "Repudiated" && lc(e.args?.pactHash) === target);
+    const enforced = activeEvs.filter((e) => e.event === "PactEnforced" && lc(e.args?.pactHash) === target);
+
+    const backroomMsg = ((activeData?.backroom ?? []) as Any[]).find(
       (m) => lc(m?.pactHash) === target || lc(m?.pact?.pactHash) === target,
     );
     const pactObj = backroomMsg?.pact ?? backroomMsg;
@@ -74,14 +91,14 @@ function VerifyInner() {
             : 0n;
 
     const firstBlock = joined[0]?.blockNumber ?? verdict?.blockNumber ?? Infinity;
-    const roundsBefore = evs.filter((e) => e.event === "RoundClosed" && e.blockNumber <= (verdict?.blockNumber ?? firstBlock));
+    const roundsBefore = activeEvs.filter((e) => e.event === "RoundClosed" && e.blockNumber <= (verdict?.blockNumber ?? firstBlock));
     const refWei = roundsBefore.length
       ? big(roundsBefore[roundsBefore.length - 1]!.args.reference)
-      : big(d?.reference ?? 2_000_000_000_000_000_000n);
+      : big(activeData?.reference ?? 2_000_000_000_000_000_000n);
     const harmLimitWei = (refWei * 105n) / 100n;
     const harmPassed = floorWei > 0n && floorWei > harmLimitWei;
 
-    const sales = evs.filter((e) => e.event === "Sold");
+    const sales = activeEvs.filter((e) => e.event === "Sold");
     const memberReceipts = members.map((m) => {
       const mLc = lc(m);
       const matchingSales = sales.filter((s) => lc(s.args?.seller) === mLc && (floorWei === 0n || big(s.args?.price) >= floorWei));
@@ -99,15 +116,16 @@ function VerifyInner() {
     });
 
     const payout = verdict
-      ? evs.find((e) => e.event === "PayoutCredited" && e.blockNumber >= verdict.blockNumber)
+      ? activeEvs.find((e) => e.event === "PayoutCredited" && e.blockNumber >= verdict.blockNumber)
       : undefined;
-    const anchor = verdict && d?.network === "tachi" ? d?.anchors?.[verdict.txHash] : undefined;
-    const payoutAnchor = payout && d?.network === "tachi" ? d?.anchors?.[payout.txHash] : undefined;
+    const anchor = verdict && activeData?.network === "tachi" ? activeData?.anchors?.[verdict.txHash] : undefined;
+    const payoutAnchor = payout && activeData?.network === "tachi" ? activeData?.anchors?.[payout.txHash] : undefined;
 
     const found = joined.length > 0 || Boolean(verdict) || convicted.length > 0 || Boolean(backroomMsg);
 
     return {
       found,
+      runLabel,
       members,
       sigs,
       sigsValid: members.length > 0 && (sigs.length >= members.length || joined.length >= members.length),
@@ -121,7 +139,7 @@ function VerifyInner() {
       anchor,
       payoutAnchor,
     };
-  }, [target, evs, d, nm]);
+  }, [target, evs, run1Evs, d, run1, nm]);
 
   return (
     <div className="page doc">

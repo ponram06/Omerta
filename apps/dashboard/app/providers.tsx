@@ -17,6 +17,8 @@ export type Milestone = "chain" | "evidence" | "court" | "stage";
 type Ctx = {
   d: Any | null;
   evs: Ev[];
+  run1: Any | null;
+  run1Evs: Ev[];
   src: Source;
   live: boolean;
   done: Record<Milestone, boolean>;
@@ -37,9 +39,16 @@ async function get(url: string): Promise<Any | null> {
 
 export function Providers({ children }: { children: ReactNode }) {
   const [d, setD] = useState<Any | null>(null);
+  const [run1, setRun1] = useState<Any | null>(null);
   const [src, setSrc] = useState<Source>("connecting");
   const [done, setDone] = useState<Record<Milestone, boolean>>({ chain: false, evidence: false, court: false, stage: false });
   const mark = useCallback((m: Milestone) => setDone((x) => (x[m] ? x : { ...x, [m]: true })), []);
+
+  useEffect(() => {
+    void get("/run1-snapshot.json").then((r) => {
+      if (r?.events?.length) setRun1(r);
+    });
+  }, []);
 
   useEffect(() => {
     let stop = false;
@@ -52,7 +61,7 @@ export function Providers({ children }: { children: ReactNode }) {
         const files = await get("/api/snapshot");
         if (files?.events?.length) {
           data = files;
-          s = "files";
+          s = files.source === "indexer" ? "indexer" : files.source === "bundled" ? "bundled" : "files";
         } else {
           const bundled = await get("/demo-snapshot.json");
           if (bundled?.events?.length) {
@@ -77,8 +86,9 @@ export function Providers({ children }: { children: ReactNode }) {
   }, [mark]);
 
   const evs = useMemo(() => events(d), [d]);
+  const run1Evs = useMemo(() => events(run1), [run1]);
   const live = src === "indexer" && d?.chainUp !== false;
-  const value = useMemo(() => ({ d, evs, src, live, done, mark }), [d, evs, src, live, done, mark]);
+  const value = useMemo(() => ({ d, evs, run1, run1Evs, src, live, done, mark }), [d, evs, run1, run1Evs, src, live, done, mark]);
   return <OmertaCtx.Provider value={value}>{children}</OmertaCtx.Provider>;
 }
 
