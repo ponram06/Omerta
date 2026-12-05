@@ -14,7 +14,8 @@
     "tachi:deploy": "tsx src/tachi-deploy.ts",
     "tachi:demo": "tsx src/tachi-demo.ts",
     "tachi:guard": "tsx src/tachi-guard.ts",
-    "tachi:drills": "tsx src/tachi-drills.ts"
+    "tachi:drills": "tsx src/tachi-drills.ts",
+    "try-it": "tsx src/try-it-server.ts"
   },
   "dependencies": {
     "@omerta/core": "workspace:*",
