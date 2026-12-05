@@ -1,0 +1,126 @@
+// Agent brains. Every agent has a deterministic MOCK brain (seeded policy, no network), and
+// uses a real LLM when its vendor key exists and --llm is set. Any LLM failure (no key, rate
+// limit, timeout, bad JSON, invalid action) falls back to the mock decision for that turn.
+import { env } from "@omerta/core";
+
+export interface Action {
+  tool: string;
+  args?: Record<string, unknown>;
+}
+
+export interface Decision {
+  actions: Action[];
+  rationale: string;
+  brain: string; // "mock" | "gemini:<model>" | "mock-fallback(<why>)" ...
+}
+
+export interface Brain {
+  readonly label: string;
+  decide(system: string, observation: string, tools: string[], fallback: () => Decision): Promise<Decision>;
+}
+
+/** Seeded PRNG (mulberry32) so mock runs are reproducible. */
+export function rng(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export class MockBrain implements Brain {
+  readonly label = "mock";
+  async decide(_s: string, _o: string, _t: string[], fallback: () => Decision): Promise<Decision> {
+    return fallback();
+  }
+}
+
+type Vendor = "gemini" | "groq" | "openrouter";
+
+const VENDOR: Record<Vendor, { key: string; model: string; defaultModel: string }> = {
+  gemini: { key: "GEMINI_API_KEY", model: "GEMINI_MODEL", defaultModel: "gemini-2.5-flash" },
+  groq: { key: "GROQ_API_KEY", model: "GROQ_MODEL", defaultModel: "llama-3.3-70b-versatile" },
+  openrouter: { key: "OPENROUTER_API_KEY", model: "OPENROUTER_MODEL", defaultModel: "meta-llama/llama-3.3-70b-instruct:free" },
+};
+
+export function hasVendorKey(v: string): boolean {
+  const cfg = VENDOR[v as Vendor];
+  return !!cfg && env(cfg.key).length > 0;
+}
+
+/** Real LLM brain. The key value is read from .env and never logged. */
+export class LlmBrain implements Brain {
+  readonly label: string;
+  private disabledUntil = 0;
+  constructor(readonly vendor: Vendor) {
+    this.label = `${vendor}:${env(VENDOR[vendor].model) || VENDOR[vendor].defaultModel}`;
+  }
+
+  async decide(system: string, observation: string, tools: string[], fallback: () => Decision): Promise<Decision> {
+    if (Date.now() < this.disabledUntil) return { ...fallback(), brain: `mock-fallback(${this.vendor} cooling down)` };
+    const prompt =
+      `${observation}\n\nAvailable tools this turn: ${tools.join(", ")}.\n` +
+      `Reply with ONLY a JSON object: {"actions":[{"tool":"<tool>","args":{...}}],"rationale":"<one sentence>"}. ` +
+      `Use at most 3 actions. Use [] if you choose to do nothing.`;
+    try {
+      const text = await this.complete(system, prompt);
+      const j = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as { actions?: Action[]; rationale?: string };
+      const actions = (j.actions ?? []).filter((a) => a && typeof a.tool === "string" && tools.includes(a.tool)).slice(0, 3);
+      return { actions, rationale: String(j.rationale ?? "").slice(0, 300) || "(no rationale)", brain: this.label };
+    } catch (e) {
+      const why = e instanceof Error ? e.message.replace(/key=[^&\s]+/g, "key=***").slice(0, 80) : "error";
+      if (/429|rate|quota/i.test(why)) this.disabledUntil = Date.now() + 60_000;
+      return { ...fallback(), brain: `mock-fallback(${this.vendor}: ${why})` };
+    }
+  }
+
+  private async complete(system: string, user: string): Promise<string> {
+    const cfg = VENDOR[this.vendor];
+    const key = env(cfg.key);
+    if (!key) throw new Error("no key");
+    const model = env(cfg.model) || cfg.defaultModel;
+    const signal = AbortSignal.timeout(Number(env("LLM_TIMEOUT_MS", "25000")));
+    if (this.vendor === "gemini") {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: system }] },
+          contents: [{ role: "user", parts: [{ text: user }] }],
+          generationConfig: { responseMimeType: "application/json", temperature: 0.4 },
+        }),
+        signal,
+      });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const j = (await r.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+      return j.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
+    }
+    const url =
+      this.vendor === "groq" ? "https://api.groq.com/openai/v1/chat/completions" : "https://openrouter.ai/api/v1/chat/completions";
+    const r = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
+      body: JSON.stringify({
+        model,
+        temperature: 0.4,
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: user },
+        ],
+        ...(this.vendor === "groq" ? { response_format: { type: "json_object" } } : {}),
+      }),
+      signal,
+    });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const j = (await r.json()) as { choices?: { message?: { content?: string } }[] };
+    return j.choices?.[0]?.message?.content ?? "";
+  }
+}
+
+export function brainFor(vendor: string, useLlm: boolean): Brain {
+  if (useLlm && hasVendorKey(vendor)) return new LlmBrain(vendor as Vendor);
+  return new MockBrain();
+}
