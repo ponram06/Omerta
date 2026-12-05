@@ -1,10 +1,9 @@
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { NextResponse } from "next/server";
 
 const WINDOW_MS = 10 * 60 * 1000;
 const MAX_PER_VISITOR = 3;
 const DAILY_CAP = Number(process.env.TRY_IT_DAILY_CAP ?? 25);
+const TACHI_RPC = process.env.TACHI_RPC_URL ?? "https://rpc-signet.tachibtc.com";
 
 const visitorHits = new Map<string, number[]>();
 let dailyState = { day: new Date().toISOString().slice(0, 10), count: 0 };
@@ -15,7 +14,7 @@ function checkLimits(ip: string): { ok: true; visitorRemaining: number; dailyRem
   if (dailyState.day !== today) dailyState = { day: today, count: 0 };
 
   if (dailyState.count >= DAILY_CAP) {
-    return { ok: false, error: `Daily Signet action cap (${DAILY_CAP}/day) reached. Resets at 00:00 UTC.`, retryAfterSeconds: 3600 };
+    return { ok: false, error: `Live actions unavailable: daily Signet cap (${DAILY_CAP}/day) reached. Resets at 00:00 UTC.`, retryAfterSeconds: 3600 };
   }
 
   const recent = (visitorHits.get(ip) ?? []).filter((t) => now - t < WINDOW_MS);
@@ -41,21 +40,34 @@ function checkLimits(ip: string): { ok: true; visitorRemaining: number; dailyRem
   };
 }
 
-function loadSnapshot(): Record<string, unknown> | null {
-  const candidates = [
-    join(process.cwd(), "public", "demo-snapshot.json"),
-    join(process.cwd(), "apps", "dashboard", "public", "demo-snapshot.json"),
-  ];
-  for (const p of candidates) {
-    if (existsSync(p)) {
-      try {
-        return JSON.parse(readFileSync(p, "utf8")) as Record<string, unknown>;
-      } catch {
-        // try next
-      }
-    }
+export async function GET(req: Request) {
+  const url = new URL(req.url);
+  const tx = url.searchParams.get("tx")?.trim();
+  if (!tx || !/^(0x)?[0-9a-fA-F]{64}$/.test(tx)) {
+    return NextResponse.json({ ok: false, error: "Invalid tx hash" }, { status: 400 });
   }
-  return null;
+  const clean = tx.replace(/^0x/, "");
+  try {
+    const r = await fetch(`${TACHI_RPC.replace(/\/$/, "")}/tachi_txStatus?txHash=${clean}`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!r.ok) return NextResponse.json({ ok: true, status: "pending" });
+    const data = (await r.json()) as { result?: { status?: string; stage?: string; l1_txid?: string; l1Txid?: string; block_height?: number } };
+    const info = data.result ?? (data as unknown as { status?: string; stage?: string; l1_txid?: string; l1Txid?: string; block_height?: number });
+    const l1Txid = info.l1_txid ?? info.l1Txid ?? null;
+    const stage = info.stage ?? info.status ?? "pending";
+    const confirmed = Boolean(info.block_height) || stage === "confirmed" || stage === "settled" || Boolean(l1Txid);
+    return NextResponse.json({
+      ok: true,
+      status: confirmed ? "confirmed" : "pending",
+      stage,
+      l1Txid,
+      mempoolUrl: l1Txid ? `https://mempool.space/signet/tx/${l1Txid}` : null,
+    });
+  } catch {
+    return NextResponse.json({ ok: true, status: "pending" });
+  }
 }
 
 export async function POST(req: Request) {
@@ -71,6 +83,14 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "action must be 'buy' or 'confess'" }, { status: 400 });
   }
 
+  const liveTriggerUrl = process.env.OMERTA_TRY_IT_URL;
+  if (!liveTriggerUrl) {
+    return NextResponse.json(
+      { ok: false, unavailable: true, error: "Live actions unavailable: live Signet trigger service is not configured." },
+      { status: 503 },
+    );
+  }
+
   const fwd = req.headers.get("x-forwarded-for");
   const ip = (fwd ? fwd.split(",")[0]!.trim() : req.headers.get("x-real-ip")) ?? "local";
   const limit = checkLimits(ip);
@@ -81,57 +101,39 @@ export async function POST(req: Request) {
     );
   }
 
-  const liveTriggerUrl = process.env.OMERTA_TRY_IT_URL;
-  if (liveTriggerUrl) {
-    try {
-      const r = await fetch(liveTriggerUrl, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ action }),
-        signal: AbortSignal.timeout(15_000),
-      });
-      if (r.ok) {
-        const data = (await r.json()) as Record<string, unknown>;
-        return NextResponse.json({
-          ok: true,
-          mode: "live-signet",
-          action,
-          visitorRemaining: limit.visitorRemaining,
-          dailyRemaining: limit.dailyRemaining,
-          ...data,
-        });
-      }
-    } catch {
-      // fall through to verified Signet proof
+  try {
+    const r = await fetch(liveTriggerUrl, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action }),
+      signal: AbortSignal.timeout(25_000),
+    });
+    const data = (await r.json()) as { ok?: boolean; txHash?: string; error?: string; note?: string; blockNumber?: number; l1Txid?: string };
+    if (!r.ok || !data.ok || !data.txHash) {
+      return NextResponse.json(
+        { ok: false, unavailable: true, error: data.error ?? "Live actions unavailable: Signet trigger failed." },
+        { status: 503 },
+      );
     }
+    const clean = data.txHash.replace(/^0x/, "");
+    return NextResponse.json({
+      ok: true,
+      mode: "live-signet",
+      status: data.blockNumber ? "confirmed" : "pending",
+      action,
+      txHash: clean,
+      blockNumber: data.blockNumber ?? null,
+      explorerUrl: `https://signet.tachibtcscan.com/tx/${clean}`,
+      l1Txid: data.l1Txid ?? null,
+      mempoolUrl: data.l1Txid ? `https://mempool.space/signet/tx/${data.l1Txid}` : null,
+      note: data.note ?? (action === "buy" ? "Live treasury purchase submitted to Tachi Signet." : "Live confession submitted to Tachi Signet."),
+      visitorRemaining: limit.visitorRemaining,
+      dailyRemaining: limit.dailyRemaining,
+    });
+  } catch {
+    return NextResponse.json(
+      { ok: false, unavailable: true, error: "Live actions unavailable: Signet trigger service is unreachable." },
+      { status: 503 },
+    );
   }
-
-  const snap = loadSnapshot();
-  const events = (snap?.events ?? []) as Array<{ event?: string; txHash?: string; blockNumber?: number; args?: Record<string, unknown> }>;
-  const anchors = (snap?.anchors ?? {}) as Record<string, { l1Txid?: string; stage?: string }>;
-
-  const match =
-    action === "buy"
-      ? [...events].reverse().find((e) => e.event === "Allowed" || e.event === "Sold")
-      : [...events].reverse().find((e) => e.event === "PactConvicted");
-
-  const txHash = match?.txHash ?? null;
-  const anchor = txHash ? anchors[txHash] : undefined;
-
-  return NextResponse.json({
-    ok: true,
-    mode: "verified-signet-proof",
-    action,
-    txHash,
-    blockNumber: match?.blockNumber ?? null,
-    explorerUrl: txHash ? `https://explorer-signet.tachibtc.com/tx/${txHash}` : null,
-    l1Txid: anchor?.l1Txid ?? null,
-    mempoolUrl: anchor?.l1Txid ? `https://mempool.space/signet/tx/${anchor.l1Txid}` : null,
-    note:
-      action === "buy"
-        ? "Treasury-routed purchase on Tachi Signet (relayer-sponsored; live trigger paused while RELAYER1 awaits sats top-up)."
-        : "Cartel confession verdict on Tachi Signet (relayer-sponsored; live trigger paused while RELAYER1 awaits sats top-up).",
-    visitorRemaining: limit.visitorRemaining,
-    dailyRemaining: limit.dailyRemaining,
-  });
 }
