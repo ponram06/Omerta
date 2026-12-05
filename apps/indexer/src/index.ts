@@ -5,7 +5,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Server } from "node:http";
 import type { Address } from "viem";
-import { type DecodedEvent, type Omerta, dataDir, jsonSafe, serveJson, shortError } from "@omerta/core";
+import { type ReceiptFinality, checkFinality, type DecodedEvent, type Omerta, dataDir, jsonSafe, serveJson, shortError } from "@omerta/core";
 
 export const decisionsFile = (network: string) => join(dataDir("agents"), `${network}-decisions.jsonl`);
 export const indexerCacheFile = (network: string) => join(dataDir("indexer"), `${network}.json`);
@@ -27,7 +27,18 @@ function readJsonl(file: string): unknown[] {
     .filter(Boolean);
 }
 
+const settlementEvents = new Set(["Convicted", "PactConvicted", "PayoutCredited", "PayoutPaid", "Refunded"]);
+
+export async function courtFinality(events: {event: string; txHash: string}[], previous: Record<string, ReceiptFinality> = {}) {
+  const anchors: Record<string, ReceiptFinality> = {};
+  for (const hash of new Set(events.filter(e => settlementEvents.has(e.event)).map(e => e.txHash))) {
+    anchors[hash] = previous[hash]?.l1Txid ? previous[hash]! : await checkFinality(hash);
+  }
+  return anchors;
+}
+
 export interface Snapshot {
+  anchors?: Record<string, ReceiptFinality>;
   network: string;
   updatedAt: string;
   chainUp: boolean;
@@ -158,6 +169,7 @@ export class Indexer {
       rounds,
       sellers,
       buyers,
+      anchors: om.reader.kind === "tachi" ? await courtFinality(this.events, this.snap.anchors) : undefined,
       events: this.events.slice(-2000),
     }) as Snapshot;
     writeFileSync(indexerCacheFile(om.d.network), JSON.stringify(this.snap));
