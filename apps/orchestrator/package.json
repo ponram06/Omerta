@@ -1,0 +1,27 @@
+{
+  "name": "@omerta/orchestrator",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "local": "tsx src/local.ts",
+    "demo": "tsx src/demo.ts",
+    "experiment": "tsx src/experiment.ts",
+    "typecheck": "tsc -p .",
+    "tachi:simulate": "tsx src/tachi-simulate-deploy.ts",
+    "keys": "tsx src/keys.ts",
+    "tachi:check": "tsx src/tachi-check.ts",
+    "tachi:deploy": "tsx src/tachi-deploy.ts",
+    "tachi:demo": "tsx src/tachi-demo.ts",
+    "tachi:guard": "tsx src/tachi-guard.ts"
+  },
+  "dependencies": {
+    "@omerta/core": "workspace:*",
+    "viem": "^2.58.8",
+    "@omerta/relayer": "workspace:*",
+    "@omerta/backroom": "workspace:*",
+    "@omerta/seller": "workspace:*",
+    "@omerta/buyer": "workspace:*",
+    "@omerta/indexer": "workspace:*"
+  }
+}
