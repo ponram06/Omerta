@@ -30,6 +30,7 @@ export async function GET() {
     source: "files",
     decisions: jsonl(join(dataDir, "agents", `${net}-decisions.jsonl`)).slice(-500),
     backroom: jsonl(join(dataDir, "backroom", `${net}.jsonl`)).slice(-500),
+    llmExperiments: json(join(dataDir, "experiments", "llm-results.json")),
     experiments: json(join(dataDir, "experiments", "results.json")),
     demo: json(net === "tachi" ? join(dataDir, "tachi", "live-demo.json") : join(dataDir, "demo", "report.json")),
   });

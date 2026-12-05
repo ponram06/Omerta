@@ -37,6 +37,7 @@ const out = {
   anchors: net === "tachi" ? await courtFinality(snap.events, snap.anchors) : undefined,
   decisions: jsonl(join(data, "agents", `${net}-decisions.jsonl`)).slice(-500),
   backroom: jsonl(join(data, "backroom", `${net}.jsonl`)).slice(-300),
+  llmExperiments: json(join(data, "experiments", "llm-results.json")),
   experiments: json(join(data, "experiments", "results.json")),
   demo: json(net === "tachi" ? join(data, "tachi", "live-demo.json") : join(data, "demo", "report.json")),
 };

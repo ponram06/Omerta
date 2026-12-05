@@ -184,6 +184,7 @@ export class Indexer {
       decisions: readJsonl(decisionsFile(n)).slice(-500),
       backroom: readJsonl(backroomFileOf(n)).slice(-500),
       experiments: exp,
+      llmExperiments: existsSync(join(dataDir("experiments"), "llm-results.json")) ? JSON.parse(readFileSync(join(dataDir("experiments"), "llm-results.json"), "utf8")) : null,
       demo: existsSync(demoFile) ? JSON.parse(readFileSync(demoFile, "utf8")) : null,
     };
   }
