@@ -4,6 +4,7 @@
 // ones the indexer and /api/snapshot serve). Contains public chain data only: no keys.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { courtFinality } from "../apps/indexer/src/index.js";
 
 const root = join(import.meta.dirname, "..");
 const data = join(root, "data");
@@ -33,6 +34,7 @@ if (!snap) {
 const out = {
   ...snap,
   source: "bundled",
+  anchors: net === "tachi" ? await courtFinality(snap.events, snap.anchors) : undefined,
   decisions: jsonl(join(data, "agents", `${net}-decisions.jsonl`)).slice(-500),
   backroom: jsonl(join(data, "backroom", `${net}.jsonl`)).slice(-300),
   experiments: json(join(data, "experiments", "results.json")),
