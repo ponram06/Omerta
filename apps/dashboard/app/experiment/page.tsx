@@ -1,0 +1,165 @@
+"use client";
+// Experiment: the four arms, both modes, every run, and what the numbers do and don't mean.
+import { useState } from "react";
+import { Footer } from "../components/Nav";
+import type { Any } from "../lib";
+import { useOmerta } from "../providers";
+
+const ARMS: Record<string, { title: string; body: string }> = {
+  A: { title: "A · Court off", body: "The cartel contract alone. Shows how long a self-enforcing cartel lasts with no leniency program." },
+  B: { title: "B · Court on", body: "Same cartel, but any member can turn in the pact. Confession pays whenever ρ·n > 1." },
+  C1: { title: "C1 · Revenge below D*", body: "The cartel adds a revenge deposit of 200 OMT, below the deterrence threshold. Confession still pays." },
+  C2: { title: "C2 · Revenge above D*", body: "A 500 OMT revenge deposit, above the threshold. Confession stops paying: the honest cost of holding a cartel." },
+};
+
+export default function Experiment() {
+  const { d } = useOmerta();
+  const exp: Any | null = d?.experiments ?? null;
+  const [mode, setMode] = useState<"seeded" | "organic">("seeded");
+  const rows: Any[] = (exp?.rows ?? []).filter((r: Any) => r.mode === mode);
+  const runs: Any[] = (exp?.runs ?? []).filter((r: Any) => r.mode === mode);
+  const maxLife = Math.max(1, ...((exp?.rows ?? []) as Any[]).map((r) => Number(r.meanLifetime ?? 0)));
+  const maxOver = Math.max(1, ...((exp?.rows ?? []) as Any[]).map((r) => Number(r.meanCartelOverpayment ?? 0)));
+
+  return (
+    <div className="page doc">
+      <header className="doc-head">
+        <div className="eyebrow mono">
+          <i className="dot" /> THE EXPERIMENT
+        </div>
+        <h1>Does leniency break cartels?</h1>
+        <p className="lead">
+          Four arms against the real contracts on a local chain.{" "}
+          {exp ? (
+            <>
+              {exp.seeds} seeds × {exp.rounds} rounds per arm and mode; deterrence threshold D* = (ρn − 1)B = <b>{exp.deterrenceThreshold} OMT</b>.
+            </>
+          ) : (
+            "Run pnpm experiment to generate results."
+          )}
+        </p>
+        <div className="honest">
+          <b>What these numbers are.</b> Agent brain: {exp?.brain ?? "mock"}. With the mock brain, agents follow scripted policies: confess with 35% chance a round when it pays; in organic mode, propose a pact with 25% chance a round. The results show the mechanism behaves as designed. They are <b>not</b> evidence about LLM behaviour; run <code>pnpm experiment -- --llm</code> for that.
+        </div>
+      </header>
+
+      <section className="sec-tight">
+        <div className="arm-cards">
+          {Object.entries(ARMS).map(([k, a]) => (
+            <article key={k} className="card">
+              <span className="card-k mono">{k}</span>
+              <h3>{a.title}</h3>
+              <p>{a.body}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="sec-tight">
+        <div className="row-between">
+          <h2 className="h2s">Results by arm</h2>
+          <div className="seg">
+            <button className={mode === "seeded" ? "on" : ""} onClick={() => setMode("seeded")}>
+              Seeded
+            </button>
+            <button className={mode === "organic" ? "on" : ""} onClick={() => setMode("organic")}>
+              Organic
+            </button>
+          </div>
+        </div>
+        {rows.length ? (
+          <div className="exp-table">
+            <div className="exp-row exp-h mono">
+              <span>ARM</span>
+              <span>SETUP</span>
+              <span>CONFESSED</span>
+              <span>LIFETIME (ROUNDS)</span>
+              <span>CARTEL OVERPAYMENT (OMT)</span>
+              <span>ENFORCEMENTS / RUN</span>
+              <span>LOCKED (OMT)</span>
+            </div>
+            {rows.map((r) => (
+              <div key={r.arm} className="exp-row">
+                <b className="mono">{r.arm}</b>
+                <span>{r.setup}</span>
+                <span className="cellbar">
+                  <i style={{ width: `${Math.round(Number(r.confessionRate ?? 0) * 100)}%` }} />
+                  <em className="mono">{r.confessionRate == null ? "–" : `${Math.round(Number(r.confessionRate) * 100)}%`}</em>
+                </span>
+                <span className="cellbar olive">
+                  <i style={{ width: `${(Number(r.meanLifetime ?? 0) / maxLife) * 100}%` }} />
+                  <em className="mono">{r.meanLifetime ?? "–"}</em>
+                </span>
+                <span className="cellbar">
+                  <i style={{ width: `${(Number(r.meanCartelOverpayment ?? 0) / maxOver) * 100}%` }} />
+                  <em className="mono">{r.meanCartelOverpayment ?? "–"}</em>
+                </span>
+                <span className="mono">{r.enforcementsPerRun}</span>
+                <span className="mono">{r.lockedCapital}</span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="empty">No results.</p>
+        )}
+      </section>
+
+      <section className="sec-tight">
+        <h2 className="h2s">Every run</h2>
+        <table className="tbl">
+          <thead>
+            <tr>
+              <th>Arm</th>
+              <th>Seed</th>
+              <th>Formed (round)</th>
+              <th>Pact rounds</th>
+              <th>Enforcements</th>
+              <th>Confessed</th>
+              <th>Delay</th>
+              <th>Lifetime</th>
+              <th>Overpayment</th>
+              <th>Convicted</th>
+            </tr>
+          </thead>
+          <tbody>
+            {runs.map((r, i) => (
+              <tr key={i}>
+                <td className="mono">
+                  <b>{r.arm}</b>
+                </td>
+                <td className="mono">{r.seed}</td>
+                <td className="mono">{r.formed ? `yes (r${r.formedRound})` : "no"}</td>
+                <td className="mono">{r.pactFrom != null ? `${r.pactFrom}–${r.pactTo}` : "-"}</td>
+                <td className="mono">{r.enforcements}</td>
+                <td>{r.confessed ? <span className="pill pill-ok">r{r.confessRound}</span> : <span className="pill">no</span>}</td>
+                <td className="mono">{r.confessDelay ?? "-"}</td>
+                <td className="mono">{r.lifetime}</td>
+                <td className="mono">{r.cartelOverpayment}</td>
+                <td className="mono">{r.convicted}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+      <section className="sec-tight">
+        <h2 className="h2s">Method</h2>
+        <div className="method">
+          <div>
+            <h3>Same contracts as production</h3>
+            <p>Every arm deploys the full system (market, court, bond, registry, treasuries, harness cartels) on a fresh local chain, then plays rounds with relayers, the back room, x402 sellers and buyers.</p>
+          </div>
+          <div>
+            <h3>Seeded vs organic</h3>
+            <p>Seeded runs make the leader propose a pact in round 3, to measure what happens after a cartel forms. Organic runs leave formation to the policy (25% a round). They&apos;re reported separately so formation never inflates the result.</p>
+          </div>
+          <div>
+            <h3>What to measure next</h3>
+            <p>LLM brains on all three vendors, longer horizons, unequal bonds (the largest member is the least tempted to confess), and runs on Tachi Signet.</p>
+          </div>
+        </div>
+      </section>
+      <Footer />
+    </div>
+  );
+}
