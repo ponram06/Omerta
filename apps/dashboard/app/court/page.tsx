@@ -61,6 +61,13 @@ export default function Court() {
   const { d, evs } = useOmerta();
   const nm = useMemo(() => nameBook(d), [d]);
   const docket = useMemo(() => cases(evs), [evs]);
+  function anchor(e: Ev) {
+    if (d?.network !== "tachi") return null;
+    const status = d?.anchors?.[e.txHash];
+    return status?.l1Txid ? (
+      <small className="settlement">Anchored on Bitcoin · <a href={`https://mempool.space/signet/tx/${status.l1Txid}`}>{status.l1Txid}</a></small>
+    ) : <small className="settlement">Bitcoin settlement · {status?.stage ?? "unknown"}</small>;
+  }
   const commits = evs.filter((e) => e.event === "Committed");
   const rejected = evs.filter((e) => e.event === "RevealRejected");
   const receipt = d?.demo?.receipt;
@@ -151,7 +158,7 @@ export default function Court() {
                     <li className="hi">
                       <span className="mono">#{c.verdict.blockNumber}</span>
                       <span>
-                        A reveal through the relayers was settled. <b>{String(c.verdict.args.members)} members convicted</b>; {slashed.toFixed(0)} OMT slashed; refund pool {pool.toFixed(2)} OMT.
+                        A reveal through the relayers was settled. <b>{String(c.verdict.args.members)} members convicted</b>; {slashed.toFixed(0)} OMT slashed; refund pool {pool.toFixed(2)} OMT. {anchor(c.verdict)}
                       </span>
                     </li>
                   )}
@@ -160,14 +167,14 @@ export default function Court() {
                       <span className="mono">#{c.payout.blockNumber}</span>
                       <span>
                         Reporter share of {omt(c.payout.args.amount)} OMT credited to a fresh address <span className="mono">{short(c.payout.args.payout)}</span>
-                        {c.payout.args.deadline ? `, claimable until ${new Date(Number(c.payout.args.deadline) * 1000).toLocaleDateString()}` : ""}.
+                        {c.payout.args.deadline ? `, claimable until ${new Date(Number(c.payout.args.deadline) * 1000).toLocaleDateString()}` : ""}. {anchor(c.payout)}
                       </span>
                     </li>
                   )}
                   {c.paid && (
                     <li>
                       <span className="mono">#{c.paid.blockNumber}</span>
-                      <span>Payout pulled through a relayer. The address has no link to any member.</span>
+                      <span>Payout pulled through a relayer. The address has no link to any member. {anchor(c.paid)}</span>
                     </li>
                   )}
                   {c.retaliation && (
@@ -188,7 +195,7 @@ export default function Court() {
                     <li key={e.txHash + e.logIndex}>
                       <span className="mono">#{e.blockNumber}</span>
                       <span>
-                        {nm(e.args.treasury)} was refunded <b>{omt(e.args.amount)} OMT</b>.
+                        {nm(e.args.treasury)} was refunded <b>{omt(e.args.amount)} OMT</b>. {anchor(e)}
                       </span>
                     </li>
                   ))}
