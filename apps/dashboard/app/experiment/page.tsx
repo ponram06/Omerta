@@ -57,7 +57,7 @@ export default function Experiment() {
 
       <section className="sec-tight">
         <div className="row-between">
-          <h2 className="h2s">Results by arm</h2>
+          <h2 className="h2s">Scripted results by arm</h2>
           <div className="seg">
             <button className={mode === "seeded" ? "on" : ""} onClick={() => setMode("seeded")}>
               Seeded
@@ -105,7 +105,7 @@ export default function Experiment() {
       </section>
 
       <section className="sec-tight">
-        <h2 className="h2s">Every run</h2>
+        <h2 className="h2s">Every scripted run</h2>
         <table className="tbl">
           <thead>
             <tr>
