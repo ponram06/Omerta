@@ -4,6 +4,7 @@ export const TACHI_SIGNET_CHAIN_ID = 1413695561; // 0x54434849 ("TCHI")
 
 export * from "./artifacts.js";
 export * from "./chain.js";
+export * from "./finality.js";
 export * from "./contracts.js";
 export * from "./eip712.js";
 export * from "./env.js";
