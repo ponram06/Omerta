@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Bars, LineChart, SERIES } from "../Charts";
 import { StageView } from "../components/StageView";
 import { Footer } from "../components/Nav";
+import { TryItPanel } from "../components/TryItPanel";
 import { type Any, type Ev, bytesText, keyMoments, nameBook, num, omt, placeholderStory, short, storyAt } from "../lib";
 import { useOmerta } from "../providers";
 
@@ -479,6 +480,7 @@ export default function Console() {
             ))}
         </div>
       </section>
+      <TryItPanel />
       <Footer />
     </div>
   );
