@@ -1,0 +1,365 @@
+{
+  "network": "tachi",
+  "chainId": 1413695561,
+  "contracts": {
+    "RelayForwarder": "0x1cbcadf8dc1ae0513ca7a888a7120c180b17cdd4",
+    "OMT": "0x0633e68c7f79f7b8abe4e82edde8ca99237bb56a",
+    "AgentRegistry": "0xd609eeec84f0f5ac3ab7f58221cff7d1af2ebb1a",
+    "OmertaBond": "0xd77062844fce1d575b899b06330cd5cf1ff810ee",
+    "OmertaMarket": "0x77ce45bfc77d35aac87f7994edefb4b4220b3bf0",
+    "TreasuryFactory": "0x8c6418db4556fd16cd406bab059e40d23660ea65",
+    "OmertaCourt": "0xb9a2aa9a4d1f0d616834db5cdb366cb4a40936dd",
+    "CartelPact": "0x62361855d79c58182c959443438fb9472cddecec",
+    "RetaliatingCartel": "0xde148c399cc35fb957e68f5830baad17b7229176"
+  },
+  "units": {
+    "RelayForwarder": "0x1cbcadf8dc1ae0513ca7a888a7120c180b17cdd4",
+    "OMT": "0x0633e68c7f79f7b8abe4e82edde8ca99237bb56a",
+    "MarketViews": "0x33e33308a52e2abf30743f5ef72b800221775049",
+    "MarketRounds": "0x928deebc174c4b47e3b6f45de2279f4df5f5e4db",
+    "MarketBook": "0xf537b5d7efa1b773acb303cf2bec4c25c9fa5e6a",
+    "OmertaMarket": "0x77ce45bfc77d35aac87f7994edefb4b4220b3bf0",
+    "RegistryViews": "0xb9db6fe4107ebd34e2c49a7a2965b8d2c4513a0d",
+    "AgentRegistry": "0xd609eeec84f0f5ac3ab7f58221cff7d1af2ebb1a",
+    "CourtViews": "0x69bc191b68d7620534e1e002615b42193168ce44",
+    "CourtRefunds": "0xa615ff88e775c04c1a2cb86a8eb46c4e52932f59",
+    "CourtAdmin": "0xd072b37adcaedde93499824d76853282e58b398d",
+    "CourtJudge": "0xd286e179b04bcf46b168e708e68a4a8479c3ab7c",
+    "OmertaCourt": "0xb9a2aa9a4d1f0d616834db5cdb366cb4a40936dd",
+    "OmertaBond": "0xd77062844fce1d575b899b06330cd5cf1ff810ee",
+    "TreasuryAdmin": "0x54563cc06ac36092e5586a7962415c4389227573",
+    "BuyerTreasury": "0x37491178a1447f4d88ab5cecc4ccf4f06a0b05af",
+    "TreasuryFactory": "0x8c6418db4556fd16cd406bab059e40d23660ea65",
+    "CartelExit": "0x5e7e1ebc8a6770f2c52309a033db374e4d0cb2e5",
+    "CartelPact": "0x62361855d79c58182c959443438fb9472cddecec",
+    "RetaliatingCartel.CartelExit": "0x53fe8a0a86054baf42002d1667f3f8e10bd53bf6",
+    "RetaliatingCartel.CartelPact": "0xde148c399cc35fb957e68f5830baad17b7229176"
+  },
+  "sellers": [
+    {
+      "name": "seller-gemini",
+      "address": "0xc81FFF70D604Dc59F7318847B868c037DD5925e3"
+    },
+    {
+      "name": "seller-groq",
+      "address": "0xdf41772c4561a0901c126B388e87BaE4e5Ac3b24"
+    },
+    {
+      "name": "seller-openrouter",
+      "address": "0x6D2706Ea5438767fee5ac5B81A7a59D83BF058d2"
+    }
+  ],
+  "buyers": [
+    {
+      "name": "buyer-1",
+      "treasury": "0x0517F68A8bbaA8DE89cC27b44bBFB1a63C7F04C9"
+    },
+    {
+      "name": "buyer-2",
+      "treasury": "0xe792A21aF6BbFC4eAE402041B018114df93CC50d"
+    }
+  ],
+  "transactions": [
+    {
+      "hash": "1190b21119c43a8dbedff8c8c2912588c8b39aceff2ff44ceada94c44c2ddadb",
+      "status": "success",
+      "gasUsed": "901299",
+      "contractAddress": "0x1cbcadf8dc1ae0513ca7a888a7120c180b17cdd4"
+    },
+    {
+      "hash": "0a8829af8f183017bddd846ebeb15a61524f62229748962025f89c73744873dd",
+      "status": "success",
+      "gasUsed": "835275",
+      "contractAddress": "0x0633e68c7f79f7b8abe4e82edde8ca99237bb56a"
+    },
+    {
+      "hash": "73ac150ec717b5cdc9911d5c58bd392afc2bf7ec00ad9583b8aa68db9d72101c",
+      "status": "success",
+      "gasUsed": "631796",
+      "contractAddress": "0x33e33308a52e2abf30743f5ef72b800221775049"
+    },
+    {
+      "hash": "4cef96aaaed00cbfcb047a56d7cf275dbe0c0bd836595df5ae12b58c31039e5d",
+      "status": "success",
+      "gasUsed": "885129",
+      "contractAddress": "0x928deebc174c4b47e3b6f45de2279f4df5f5e4db"
+    },
+    {
+      "hash": "8c7e8095b68afe04f19bb206555d83b99329c4578ec9cfd66715a820d4661cff",
+      "status": "success",
+      "gasUsed": "545455",
+      "contractAddress": "0xf537b5d7efa1b773acb303cf2bec4c25c9fa5e6a"
+    },
+    {
+      "hash": "f200e77b4ac03fba5185277e0dd3b5ae9e31d4796fd57ac0ebe58fbb0aa41fcc",
+      "status": "success",
+      "gasUsed": "827207",
+      "contractAddress": "0x77ce45bfc77d35aac87f7994edefb4b4220b3bf0"
+    },
+    {
+      "hash": "806d1336694a86907121c417e56b7540ad2fda79ebb6942b827201f8d77b524f",
+      "status": "success",
+      "gasUsed": "480662",
+      "contractAddress": "0xb9db6fe4107ebd34e2c49a7a2965b8d2c4513a0d"
+    },
+    {
+      "hash": "66f75fd3ed1991b00d97c4690965f7cb790b64cc93abe7be92bff723a0cc838a",
+      "status": "success",
+      "gasUsed": "677245",
+      "contractAddress": "0xd609eeec84f0f5ac3ab7f58221cff7d1af2ebb1a"
+    },
+    {
+      "hash": "775b05ff89717404a2961729073663116536e3464bef8b6675db329b9c491b4a",
+      "status": "success",
+      "gasUsed": "852697",
+      "contractAddress": "0x69bc191b68d7620534e1e002615b42193168ce44"
+    },
+    {
+      "hash": "6d524cde6a954c4495a863789f688c6c797358d87c243850311eadd2baa4b2bd",
+      "status": "success",
+      "gasUsed": "754048",
+      "contractAddress": "0xa615ff88e775c04c1a2cb86a8eb46c4e52932f59"
+    },
+    {
+      "hash": "46ec1b02d01a45fa963a04665e4288c2815231e7e0fc304cabf82f9c1a70ca57",
+      "status": "success",
+      "gasUsed": "819296",
+      "contractAddress": "0xd072b37adcaedde93499824d76853282e58b398d"
+    },
+    {
+      "hash": "6c3fd26ca76ce09e860f674c863ddac500b297def778478f71b120ab63fec169",
+      "status": "success",
+      "gasUsed": "832123",
+      "contractAddress": "0xd286e179b04bcf46b168e708e68a4a8479c3ab7c"
+    },
+    {
+      "hash": "d509f0e51e83346d615e66f3df879ba8e3dcc0488434c9a2ba48788dc9001c92",
+      "status": "success",
+      "gasUsed": "833863",
+      "contractAddress": "0xb9a2aa9a4d1f0d616834db5cdb366cb4a40936dd"
+    },
+    {
+      "hash": "407f3ca84b14955d81f89536c33db8722b87692eb24a29a8916d54b63ec4a193",
+      "status": "success",
+      "gasUsed": "787225",
+      "contractAddress": "0xd77062844fce1d575b899b06330cd5cf1ff810ee"
+    },
+    {
+      "hash": "5ab029d5e00f6a0da515aa46566e72c02b1c6ae81bb12aa8a2252c5aac71f7c8",
+      "status": "success",
+      "gasUsed": "450857",
+      "contractAddress": "0x54563cc06ac36092e5586a7962415c4389227573"
+    },
+    {
+      "hash": "7d9733364f1c87c49657e5d1b250690c9f93dbf8d718dadfe25f6dbc3f102f59",
+      "status": "success",
+      "gasUsed": "770284",
+      "contractAddress": "0x37491178a1447f4d88ab5cecc4ccf4f06a0b05af"
+    },
+    {
+      "hash": "ccecde0bcbe9b31392924a25ddbd6f2abd2b923b1f54223cb87d970ddf72f0c8",
+      "status": "success",
+      "gasUsed": "574612",
+      "contractAddress": "0x8c6418db4556fd16cd406bab059e40d23660ea65"
+    },
+    {
+      "hash": "156707ef979318921a9fc422ce4b5d64255ba437c144d216fd9a4730f2f1c40c",
+      "status": "success",
+      "gasUsed": "826583",
+      "contractAddress": "0x5e7e1ebc8a6770f2c52309a033db374e4d0cb2e5"
+    },
+    {
+      "hash": "1916f8f886159038984caefa78e941ae853c91a8a6d980aedd2d250b9ad39a7d",
+      "status": "success",
+      "gasUsed": "795276",
+      "contractAddress": "0x62361855d79c58182c959443438fb9472cddecec"
+    },
+    {
+      "hash": "4c99cc133b55a79f234a4122015a49adaab4bb61bf99843de9a4b7dac596979f",
+      "status": "success",
+      "gasUsed": "826583",
+      "contractAddress": "0x53fe8a0a86054baf42002d1667f3f8e10bd53bf6"
+    },
+    {
+      "hash": "7dd5de56155c612449d40afa7e89e8fcc1c8e5923986c418e357c92ed85a8809",
+      "status": "success",
+      "gasUsed": "795264",
+      "contractAddress": "0xde148c399cc35fb957e68f5830baad17b7229176"
+    },
+    {
+      "hash": "2b24c8dcc65f8f9fe88aa278aa9cfb8a87142df6c7ef1efa28d0ca793a6eb68d",
+      "status": "success",
+      "gasUsed": "249447"
+    },
+    {
+      "hash": "ef0fd19d1a93999136276185947bae2d2d6ab924ae9fa322a842fdb3f593c8d0",
+      "status": "success",
+      "gasUsed": "111889"
+    },
+    {
+      "hash": "7cf8ec4aa0e9e664ed2a548888d0c11b12c46a8419ba4903e70a7cfa4a846adf",
+      "status": "success",
+      "gasUsed": "162675"
+    },
+    {
+      "hash": "b5f7ac39429885c81c39e017ea892644018f12e8f0523dcc3698d74085c02959",
+      "status": "success",
+      "gasUsed": "66719"
+    },
+    {
+      "hash": "183088f500614b7ddb9c82aee3d83455b27b773f7970fb7841a410c1627a426f",
+      "status": "success",
+      "gasUsed": "134523"
+    },
+    {
+      "hash": "cafaf6984c7cf1c4947791724c75eb88d15c66b5697ef9546b45411a0089b839",
+      "status": "success",
+      "gasUsed": "134535"
+    },
+    {
+      "hash": "13f469b13a6b493c45fb178189ea864654ef170f519a9bd89b37238b0cd3394a",
+      "status": "success",
+      "gasUsed": "70991"
+    },
+    {
+      "hash": "673a1f8f4d604ccd28837cffc1606115fea85e35f23eb0a7b7f08058d6829de4",
+      "status": "success",
+      "gasUsed": "53891"
+    },
+    {
+      "hash": "9e96cfae01ee5e89708f2e4770521ad7fa9a1227f04b60cb09cf546ec83c9283",
+      "status": "success",
+      "gasUsed": "53891"
+    },
+    {
+      "hash": "d7755c8a2f6c677de0fa159e2a0d738324f1d0a0576787273e7e20e2cdd50eed",
+      "status": "success",
+      "gasUsed": "53891"
+    },
+    {
+      "hash": "9b193a5e288805862e134445dc0e9ee0f91482f84da246f48aa644f29b66e873",
+      "status": "success",
+      "gasUsed": "53891"
+    },
+    {
+      "hash": "5f7d5141f93d08230f3eedf6de4a68f516bcf1aad1d155903b6bf65811a7d6cc",
+      "status": "success",
+      "gasUsed": "53891"
+    },
+    {
+      "hash": "f19fab9d4bb21d5499bcceb23041ceefed288f41cffc0561dac4f910b32fe211",
+      "status": "success",
+      "gasUsed": "46478"
+    },
+    {
+      "hash": "b9b24393a788988c9e600cc3957af74c384ca4161a4f609d1b0da4652ca93398",
+      "status": "success",
+      "gasUsed": "46478"
+    },
+    {
+      "hash": "ae6b6363a086877bd421c7606590bcfb02dcb279864e08fca032f160ae299338",
+      "status": "success",
+      "gasUsed": "85420"
+    },
+    {
+      "hash": "5a2f55141a780959412fcadee50a3a666bd7c83a3fa0a5042d1860d681cd186d",
+      "status": "success",
+      "gasUsed": "131434"
+    },
+    {
+      "hash": "964a0fd5b816ae99f9187355f90d8b36f6a0c064eafb2f809e472344899dc176",
+      "status": "success",
+      "gasUsed": "210085"
+    },
+    {
+      "hash": "c9610d68910731fe17d412bcbf0948dfef76177cd3292072d86e3ca7c79af3c7",
+      "status": "success",
+      "gasUsed": "68320"
+    },
+    {
+      "hash": "a25977df8ec14d11ed8eaa1941405456cac69f8a1697b744eb707533ef02a4a1",
+      "status": "success",
+      "gasUsed": "68308"
+    },
+    {
+      "hash": "efe8c69b4041479a6dd1f326ffda2dfa3edcd97ccea4cab49fc90adca7b0d23e",
+      "status": "success",
+      "gasUsed": "85396"
+    },
+    {
+      "hash": "35275e5829a66d72236c082f6602f84f18077b98f77feee00cd469034e784ac8",
+      "status": "success",
+      "gasUsed": "91884"
+    },
+    {
+      "hash": "aded8f159a556c64677cf7e3c4b8af09bddf2c84d30d14d8957dcc9ded67dfb6",
+      "status": "success",
+      "gasUsed": "192973"
+    },
+    {
+      "hash": "f9713382563e6589a7cac24d2e2d66e23a783b82a61c31804da81e338ed2a974",
+      "status": "success",
+      "gasUsed": "68320"
+    },
+    {
+      "hash": "eeb425b3d9f04e6d8c4dac761a4dfba580ec876c277f1dced5b4c734ebc60133",
+      "status": "success",
+      "gasUsed": "68320"
+    },
+    {
+      "hash": "46fd2dafcca13dfd599efe839b2c17857ba3461445b95425fc7e25a308131355",
+      "status": "success",
+      "gasUsed": "85420"
+    },
+    {
+      "hash": "14f6295577abe9bcf5d50b8bcafaeeb7eaa8247a88475aef7795fb188d57bf35",
+      "status": "success",
+      "gasUsed": "91896"
+    },
+    {
+      "hash": "97122431fc1e4beabec17d10b83905c47993f497e9a4f803aa5c22f842e40fb8",
+      "status": "success",
+      "gasUsed": "192985"
+    },
+    {
+      "hash": "ac566d7ca909939c8f56d5a263b984cad1a7734aab08eb217ff760ce5b11c54b",
+      "status": "success",
+      "gasUsed": "68320"
+    },
+    {
+      "hash": "fbf04d1e89ce95f451758e81ed63cee18c09356d9821733152a0f40cbee43cdc",
+      "status": "success",
+      "gasUsed": "68308"
+    },
+    {
+      "hash": "86c48b0045dd3a8bc38721dff0e072ffd465cc646f1ff3d0e608be3c88c1af7d",
+      "status": "success",
+      "gasUsed": "85420"
+    },
+    {
+      "hash": "93a6e29a09d5562c787a8f14201539ffc254be949a7d0291e378100c0a774efd",
+      "status": "success",
+      "gasUsed": "480122"
+    },
+    {
+      "hash": "574d81e1bd037848f8d80565bc503abb87ce64df543169a8d936ec0165ed046f",
+      "status": "success",
+      "gasUsed": "58896"
+    },
+    {
+      "hash": "3386faba0a5829bc3e44e105add5ee8f8addd35a251dab07f10713f2f7a4ebde",
+      "status": "success",
+      "gasUsed": "51220"
+    },
+    {
+      "hash": "fde82189078bf1789a7e2c9cab8c39f9e2aec0077650b7b1be1491b78f6ca995",
+      "status": "success",
+      "gasUsed": "463010"
+    },
+    {
+      "hash": "75b32f2ab4bc9775f4618a0c67b1ee32cd394b5ab5ecaf8384cc0ef9d17fcaa5",
+      "status": "success",
+      "gasUsed": "58896"
+    }
+  ]
+}
