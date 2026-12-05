@@ -88,6 +88,15 @@ importers:
         specifier: ^2.58.8
         version: 2.58.8(typescript@5.9.3)
 
+  apps/mcp:
+    dependencies:
+      '@omerta/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      viem:
+        specifier: ^2.58.8
+        version: 2.58.8(typescript@5.9.3)
+
   apps/orchestrator:
     dependencies:
       '@omerta/backroom':
