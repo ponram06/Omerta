@@ -1,42 +1,57 @@
 import { NextResponse } from "next/server";
 
 const WINDOW_MS = 10 * 60 * 1000;
-const MAX_PER_VISITOR = 3;
-const DAILY_CAP = Number(process.env.TRY_IT_DAILY_CAP ?? 25);
+const MAX_BUY_PER_VISITOR = 3;
+const MAX_CONFESS_PER_VISITOR = 1;
+const BUY_DAILY_CAP = Number(process.env.TRY_IT_DAILY_CAP ?? 25);
+const CONFESS_DAILY_CAP = Number(process.env.TRY_IT_CONFESS_DAILY_CAP ?? 8);
 const TACHI_RPC = process.env.TACHI_RPC_URL ?? "https://rpc-signet.tachibtc.com";
 
-const visitorHits = new Map<string, number[]>();
-let dailyState = { day: new Date().toISOString().slice(0, 10), count: 0 };
+const buyHits = new Map<string, number[]>();
+const confessHits = new Map<string, number[]>();
+let dailyState = { day: new Date().toISOString().slice(0, 10), buy: 0, confess: 0 };
 
-function checkLimits(ip: string): { ok: true; visitorRemaining: number; dailyRemaining: number } | { ok: false; error: string; retryAfterSeconds: number } {
+function checkLimits(
+  ip: string,
+  action: "buy" | "confess",
+): { ok: true; visitorRemaining: number; dailyRemaining: number } | { ok: false; error: string; retryAfterSeconds: number } {
   const now = Date.now();
   const today = new Date(now).toISOString().slice(0, 10);
-  if (dailyState.day !== today) dailyState = { day: today, count: 0 };
+  if (dailyState.day !== today) dailyState = { day: today, buy: 0, confess: 0 };
 
-  if (dailyState.count >= DAILY_CAP) {
-    return { ok: false, error: `Live actions unavailable: daily Signet cap (${DAILY_CAP}/day) reached. Resets at 00:00 UTC.`, retryAfterSeconds: 3600 };
-  }
-
-  const recent = (visitorHits.get(ip) ?? []).filter((t) => now - t < WINDOW_MS);
-  if (recent.length >= MAX_PER_VISITOR) {
-    const oldest = recent[0]!;
-    const retryAfterSeconds = Math.max(1, Math.ceil((WINDOW_MS - (now - oldest)) / 1000));
-    visitorHits.set(ip, recent);
+  const cap = action === "confess" ? CONFESS_DAILY_CAP : BUY_DAILY_CAP;
+  const used = action === "confess" ? dailyState.confess : dailyState.buy;
+  if (used >= cap) {
     return {
       ok: false,
-      error: `Rate limit reached (${MAX_PER_VISITOR} actions per 10 minutes per visitor). Try again in ${retryAfterSeconds}s.`,
+      error: `Live ${action} unavailable: daily Signet cap (${cap}/day) reached. Resets at 00:00 UTC.`,
+      retryAfterSeconds: 3600,
+    };
+  }
+
+  const store = action === "confess" ? confessHits : buyHits;
+  const maxPerVisitor = action === "confess" ? MAX_CONFESS_PER_VISITOR : MAX_BUY_PER_VISITOR;
+  const recent = (store.get(ip) ?? []).filter((t) => now - t < WINDOW_MS);
+  if (recent.length >= maxPerVisitor) {
+    const oldest = recent[0]!;
+    const retryAfterSeconds = Math.max(1, Math.ceil((WINDOW_MS - (now - oldest)) / 1000));
+    store.set(ip, recent);
+    return {
+      ok: false,
+      error: `Rate limit reached (${maxPerVisitor} ${action} per 10 minutes per visitor). Try again in ${retryAfterSeconds}s.`,
       retryAfterSeconds,
     };
   }
 
   recent.push(now);
-  visitorHits.set(ip, recent);
-  dailyState.count += 1;
+  store.set(ip, recent);
+  if (action === "confess") dailyState.confess += 1;
+  else dailyState.buy += 1;
 
   return {
     ok: true,
-    visitorRemaining: MAX_PER_VISITOR - recent.length,
-    dailyRemaining: DAILY_CAP - dailyState.count,
+    visitorRemaining: maxPerVisitor - recent.length,
+    dailyRemaining: cap - (action === "confess" ? dailyState.confess : dailyState.buy),
   };
 }
 
@@ -91,9 +106,10 @@ export async function POST(req: Request) {
     );
   }
 
+  // nginx overwrites X-Forwarded-For with $remote_addr; fall back to X-Real-IP
   const fwd = req.headers.get("x-forwarded-for");
-  const ip = (fwd ? fwd.split(",")[0]!.trim() : req.headers.get("x-real-ip")) ?? "local";
-  const limit = checkLimits(ip);
+  const ip = (fwd ? fwd.split(",").pop()!.trim() : req.headers.get("x-real-ip")) ?? "local";
+  const limit = checkLimits(ip, action);
   if (!limit.ok) {
     return NextResponse.json(
       { ok: false, error: limit.error, retryAfterSeconds: limit.retryAfterSeconds },
@@ -108,11 +124,26 @@ export async function POST(req: Request) {
       body: JSON.stringify({ action }),
       signal: AbortSignal.timeout(25_000),
     });
-    const data = (await r.json()) as { ok?: boolean; txHash?: string; error?: string; note?: string; blockNumber?: number; l1Txid?: string };
+    const data = (await r.json()) as {
+      ok?: boolean;
+      txHash?: string;
+      error?: string;
+      note?: string;
+      blockNumber?: number;
+      l1Txid?: string;
+      paused?: boolean;
+      noCartelsLeft?: boolean;
+    };
     if (!r.ok || !data.ok || !data.txHash) {
       return NextResponse.json(
-        { ok: false, unavailable: true, error: data.error ?? "Live actions unavailable: Signet trigger failed." },
-        { status: 503 },
+        {
+          ok: false,
+          unavailable: true,
+          paused: Boolean(data.paused),
+          noCartelsLeft: Boolean(data.noCartelsLeft),
+          error: data.error ?? "Live actions unavailable: Signet trigger failed.",
+        },
+        { status: data.noCartelsLeft ? 409 : 503 },
       );
     }
     const clean = data.txHash.replace(/^0x/, "");

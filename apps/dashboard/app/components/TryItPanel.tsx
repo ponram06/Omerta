@@ -15,6 +15,8 @@ type TryResult = {
   mempoolUrl?: string | null;
   note?: string;
   error?: string;
+  paused?: boolean;
+  noCartelsLeft?: boolean;
   visitorRemaining?: number;
   dailyRemaining?: number;
 };
@@ -22,6 +24,7 @@ type TryResult = {
 export function TryItPanel() {
   const [busy, setBusy] = useState<"buy" | "confess" | null>(null);
   const [res, setRes] = useState<TryResult | null>(null);
+  const [noCartelsLeft, setNoCartelsLeft] = useState(false);
 
   useEffect(() => {
     if (!res?.ok || !res.txHash || res.status === "confirmed") return;
@@ -51,6 +54,7 @@ export function TryItPanel() {
         body: JSON.stringify({ action }),
       });
       const data = (await r.json()) as TryResult;
+      if (data.noCartelsLeft) setNoCartelsLeft(true);
       setRes(data);
     } catch (e) {
       setRes({ ok: false, error: e instanceof Error ? e.message : "Live actions unavailable" });
@@ -73,8 +77,8 @@ export function TryItPanel() {
         <button type="button" className="btn btn-primary" disabled={busy !== null} onClick={() => run("buy")}>
           {busy === "buy" ? "Submitting Signet tx…" : "Buy a signal (via Treasury)"}
         </button>
-        <button type="button" className="btn btn-acid" disabled={busy !== null} onClick={() => run("confess")}>
-          {busy === "confess" ? "Submitting confession…" : "Turn in the cartel (Confess)"}
+        <button type="button" className="btn btn-acid" disabled={busy !== null || noCartelsLeft} onClick={() => run("confess")}>
+          {noCartelsLeft ? "No cartels left" : busy === "confess" ? "Submitting confession…" : "Turn in the cartel (Confess)"}
         </button>
         <span className="small muted">Relayers pay gas via ERC-2771 forwarder. Every click submits a new Signet tx.</span>
       </div>
