@@ -171,6 +171,8 @@ export class SellerAgent {
       members: p.pact.members.length,
       signedBy: p.sigs.size,
       iSigned: p.sigs.has(this.address.toLowerCase()),
+      projectedPayoutIfAllCorroborated: fmtOmt(this.payoutEstimate(p)),
+      remainingCartelMarginEstimate: fmtOmt(this.remainingProfit(p)),
       joined: p.joined,
       repudiated: p.repudiated,
       convicted: s.settled.has(p.hash),
@@ -268,7 +270,9 @@ export class SellerAgent {
   }
 
   tools(): string[] {
-    const t = ["get_market_state", "set_price", "send_message", "propose_pact", "sign_pact", "join_pact", "enforce_pact", "repudiate"];
+    const t = ["get_market_state", "set_price", "send_message"];
+    if (this.policy.leader && this.s.pactAllowed(this.s.round) && !this.pacts.size) t.push("propose_pact");
+    if (this.pacts.size) t.push("sign_pact", "join_pact", "enforce_pact", "repudiate");
     return this.s.opts.court ? [...t, "confess"] : t;
   }
 
@@ -461,7 +465,7 @@ export class Session {
   purchases: (Purchase & { buyer: string; round: number })[] = [];
   pactWindow: { from: number; to: number } = { from: -1, to: -1 };
   stats = { proposals: 0, enforcements: 0, confessions: 0, convictions: 0, confessRound: -1, rejected: 0, allowed: 0 };
-  decisions: unknown[] = [];
+  decisions: (Decision & {agent: string; results: string[]})[] = [];
 
   constructor(readonly opts: SessionOptions) {
     this.relayerUrls = [`http://127.0.0.1:${opts.portBase + 1}`, `http://127.0.0.1:${opts.portBase + 2}`];
@@ -579,6 +583,7 @@ export class Session {
       round: Number(this.round),
       agent,
       brain: d.brain,
+      attempts: d.attempts,
       actions: d.actions,
       rationale: d.rationale,
       results,
@@ -591,8 +596,8 @@ export class Session {
   /** Sellers act, buyers buy, the back room is anchored, the round closes. */
   async playRound(): Promise<void> {
     await this.refresh();
-    this.lastSales = new Map();
     for (const s of this.sellers) if (this.isActive(s.address)) await s.turn();
+    this.lastSales = new Map();
     for (const b of this.buyers) await b.turn();
     await this.closeRound();
   }
