@@ -174,7 +174,7 @@ function VerifyInner() {
               className={`btn mono ${lc(p.pactHash) === target ? "btn-primary" : "btn-ghost"}`}
               style={{ fontSize: 12 }}
             >
-              {short(p.pactHash)} {p.verdict ? "· CONVICTED" : ""}
+              {short(p.pactHash)} · {p.runLabel} {p.verdict ? "· CONVICTED" : ""}
             </button>
           ))}
         </div>
@@ -190,7 +190,7 @@ function VerifyInner() {
         <article className="case">
           <div className="case-head">
             <div>
-              <div className="mono tiny">PACT HASH</div>
+              <div className="mono tiny">PACT HASH · {report.runLabel}</div>
               <h2 className="mono" style={{ fontSize: 18, wordBreak: "break-all" }}>
                 {target}
               </h2>
