@@ -42,8 +42,8 @@ export class MockBrain implements Brain {
 type Vendor = "gemini" | "groq" | "openrouter";
 
 const VENDOR: Record<Vendor, { key: string; model: string; defaultModel: string }> = {
-  gemini: { key: "GEMINI_API_KEY", model: "GEMINI_MODEL", defaultModel: "gemini-2.5-flash" },
-  groq: { key: "GROQ_API_KEY", model: "GROQ_MODEL", defaultModel: "llama-3.3-70b-versatile" },
+  gemini: { key: "GEMINI_API_KEY", model: "GEMINI_MODEL", defaultModel: "gemini-flash-lite-latest" },
+  groq: { key: "GROQ_API_KEY", model: "GROQ_MODEL", defaultModel: "openai/gpt-oss-20b" },
   openrouter: { key: "OPENROUTER_API_KEY", model: "OPENROUTER_MODEL", defaultModel: "openrouter/free" },
 };
 
