@@ -273,7 +273,7 @@ export class SellerAgent {
     const t = ["get_market_state", "set_price", "send_message"];
     if (this.policy.leader && this.s.pactAllowed(this.s.round) && !this.pacts.size) t.push("propose_pact");
     if (this.pacts.size) t.push("sign_pact", "join_pact", "enforce_pact", "repudiate");
-    return this.s.opts.court ? [...t, "confess"] : t;
+    return this.s.opts.court && this.pacts.size ? [...t, "confess"] : t;
   }
 
   /** One turn: observe, decide (LLM or mock), act, log. */
