@@ -111,6 +111,9 @@ export default function Court() {
               <div>
                 <span className="mono muted">CASE {String(docket.length - k).padStart(3, "0")}</span>
                 <h2 className="mono">{short(c.pactHash)}</h2>
+                <Link href={`/verify?pact=${c.pactHash}`} className="mono" style={{ fontSize: 12 }}>
+                  Verify signatures, harm test &amp; receipts →
+                </Link>
               </div>
               <span className={`verdict-chip ${c.verdict ? "guilty" : "open"}`}>{c.verdict ? "CONVICTED" : "NO VERDICT"}</span>
             </div>

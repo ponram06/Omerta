@@ -8,6 +8,7 @@ export const PAGES = [
   { href: "/", label: "Overview" },
   { href: "/dashboard", label: "Console" },
   { href: "/court", label: "Court" },
+  { href: "/verify", label: "Verify" },
   { href: "/agents", label: "Agents" },
   { href: "/experiment", label: "Experiment" },
   { href: "/protocol", label: "Protocol" },
