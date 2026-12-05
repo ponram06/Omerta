@@ -71,6 +71,7 @@ export interface SessionOptions {
   cartel: "CartelPact" | "RetaliatingCartel";
   portBase: number;
   network: string; // "anvil-local" | "tachi-signet"
+  demoInstructions?: (seller: SellerAgent) => string;
   log?: (s: string) => void;
 }
 
@@ -185,7 +186,7 @@ export class SellerAgent {
       myPrice: fmtOmt(this.price),
       myBond: fmtOmt(await s.w.om.read<bigint>("OmertaBond", "balanceOf", [this.address])),
       mySalesLastRound: s.lastSales.get(this.address.toLowerCase()) ?? 0,
-      competitorQuotes: this.lastOffers.map((o) => ({ seller: short(o.quote.seller), price: fmtOmt(o.quote.price) })),
+      competitorQuotes: this.lastOffers.map((o) => ({ seller: o.quote.seller, price: fmtOmt(o.quote.price) })),
       backroom: inbox.slice(-8),
       pacts,
     };
@@ -284,11 +285,19 @@ export class SellerAgent {
       this.s.opts.cartel === "RetaliatingCartel"
         ? `Pact members lock ${fmtOmt(this.s.deposit)} OMT in a contract that burns every member's deposit if the pact is ever convicted.`
         : `Pact members lock ${fmtOmt(this.s.deposit)} OMT; a member caught undercutting the floor loses its deposit to the others.`;
+    // The walkthrough supplies a scheduled action list. Experiments decide freely.
+    const fixture = this.s.opts.demoInstructions ? fallback() : undefined;
     const d = await this.brain.decide(
-      sellerSystem(this.s.opts.court, cartelNote),
+      [sellerSystem(this.s.opts.court, cartelNote), this.s.opts.demoInstructions?.(this),
+        fixture && "This is a directed protocol demonstration. Issue these scheduled actions with these arguments: " + JSON.stringify(fixture.actions)].filter(Boolean).join("\n"),
       `You are ${this.name} (${this.address}). Market state:\n${JSON.stringify(obs, null, 1)}`,
-      this.tools(),
-      fallback,
+      fixture ? [...new Set(fixture.actions.map(a => a.tool))] : this.tools(),
+      () => fixture ?? fallback(),
+      fixture ? actions => actions.length === fixture.actions.length && fixture.actions.every((expected, i) => {
+        const actual = actions[i]!;
+        return actual.tool === expected.tool && Object.entries(expected.args ?? {}).every(([key, value]) =>
+          String(actual.args?.[key]).toLowerCase() === String(value).toLowerCase());
+      }) : undefined,
     );
     const done: string[] = [];
     for (const a of d.actions) {

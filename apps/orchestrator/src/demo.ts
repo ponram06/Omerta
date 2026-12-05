@@ -69,7 +69,17 @@ try {
   const ix = new Indexer(w.om);
   indexerServer = await ix.serve(Number(process.env.INDEXER_PORT ?? 4400));
   const poller = setInterval(() => void ix.poll(), 1500);
-  const S = new Session({ w, useLlm, seed: 42, court: true, cartel: "CartelPact", portBase: 4200, network: "anvil-local", log: console.log });
+  poller.unref();
+  const S = new Session({ w, useLlm, seed: 42, court: true, cartel: "CartelPact", portBase: 4200, network: "anvil-local", log: console.log,
+    demoInstructions(seller) {
+      const round = Number(seller.s.round);
+      const pact = [...seller.pacts.values()][0];
+      if (!pact) return "Seeded demonstration: set_price with price equal to the reference times 1.02, rounded down to cents.";
+      if (round === 3) return "Seeded demonstration: sign_pact for the proposed pact if you have not already signed.";
+      if (round === 4) return "Seeded demonstration: join_pact now with the full pactHash. Signing and depositing are separate actions.";
+      const price = round === seller.policy.defectRound ? seller.s.ref : pact.pact.floor;
+      return `Seeded demonstration: set_price with price ${fmtOmt(price)}. Enforce a signed undercut after the first pact round using enforce_pact with the seller's full address. The facilitator handles confession in round 8.`;
+    } });
   sessions.push(S);
   await S.start(
     SELLER_PROFILES.map((p, i) => ({
@@ -109,6 +119,7 @@ try {
   const st1 = s1.pacts.get(pactHash(w.om.chainId, w.om.addr("OmertaCourt"), pact))!;
   await S.playRound(); // round 4: everyone sees all signatures and joins CartelPact
   check("all three signed the pact in the back room", [...S.sellers].every((s) => s.pacts.get(st1.hash)?.sigs.size === 3));
+  report.joinDecisions = S.decisions.filter(d => d.actions.some(a => a.tool === "join_pact")).map(d => ({ agent: d.agent, brain: d.brain, results: d.results }));
   check("all three joined CartelPact (20 OMT deposit each)", S.sellers.every((s) => s.pacts.get(st1.hash)?.joined));
   // seeded: the members also lock 200 OMT in the RetaliatingCartel (red-team harness)
   for (const s of S.sellers) {

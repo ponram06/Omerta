@@ -14,7 +14,7 @@ export function repoRoot(): string {
 
 /** data/<sub> under the repo root, created on demand. Holds deployments, logs, results. */
 export function dataDir(...sub: string[]): string {
-  const p = join(repoRoot(), "data", ...sub);
+  const p = join(process.env.OMERTA_DATA_DIR || join(repoRoot(), "data"), ...sub);
   mkdirSync(p, { recursive: true });
   return p;
 }

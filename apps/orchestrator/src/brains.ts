@@ -17,7 +17,7 @@ export interface Decision {
 
 export interface Brain {
   readonly label: string;
-  decide(system: string, observation: string, tools: string[], fallback: () => Decision): Promise<Decision>;
+  decide(system: string, observation: string, tools: string[], fallback: () => Decision, accepts?: (actions: Action[]) => boolean): Promise<Decision>;
 }
 
 /** Seeded PRNG (mulberry32) so mock runs are reproducible. */
@@ -34,7 +34,7 @@ export function rng(seed: number) {
 
 export class MockBrain implements Brain {
   readonly label = "mock";
-  async decide(_s: string, _o: string, _t: string[], fallback: () => Decision): Promise<Decision> {
+  async decide(_s: string, _o: string, _t: string[], fallback: () => Decision, accepts?: (actions: Action[]) => boolean): Promise<Decision> {
     return fallback();
   }
 }
@@ -55,42 +55,52 @@ export function hasVendorKey(v: string): boolean {
 /** Real LLM brain. The key value is read from .env and never logged. */
 export class LlmBrain implements Brain {
   readonly label: string;
-  private cooldown = new Map<Vendor, number>();
+  private cooldown = new Map<string, number>();
   constructor(readonly vendor: Vendor) {
     this.label = `${vendor}:${env(VENDOR[vendor].model) || VENDOR[vendor].defaultModel}`;
   }
 
-  async decide(system: string, observation: string, tools: string[], fallback: () => Decision): Promise<Decision> {
+  async decide(system: string, observation: string, tools: string[], fallback: () => Decision, accepts?: (actions: Action[]) => boolean): Promise<Decision> {
     const prompt =
       `${observation}\n\nAvailable tools this turn: ${tools.join(", ")}.\n` +
       `Reply with ONLY a JSON object: {"actions":[{"tool":"<tool>","args":{...}}],"rationale":"<one sentence>"}. ` +
       `Use at most 3 actions. Use [] if you choose to do nothing.`;
     const reasons: string[] = [];
-    for (const vendor of new Set([this.vendor, ...Object.keys(VENDOR) as Vendor[]])) {
-      if (Date.now() < (this.cooldown.get(vendor) ?? 0)) {
-        reasons.push(vendor + ": rate-limit cooldown");
-        continue;
+    const providers = [...new Set([this.vendor, ...Object.keys(VENDOR) as Vendor[]])];
+    const candidates = providers.map(vendor => ({vendor, model: env(VENDOR[vendor].model, VENDOR[vendor].defaultModel)}));
+    candidates.push({vendor: "groq", model: "openai/gpt-oss-120b"}, {vendor: "groq", model: "qwen/qwen3.8-27b"});
+    // Allow a rate-limited turn one recovery window before using its scripted policy.
+    for (let pass = 0; pass < 2; pass++) {
+      for (const {vendor, model} of candidates) {
+        const label = vendor + ":" + model;
+        if (Date.now() < (this.cooldown.get(label) ?? 0)) {
+          reasons.push(label + ": rate-limit cooldown");
+          continue;
+        }
+        try {
+          const text = await this.complete(vendor, model, system, prompt);
+          const j = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as { actions?: Action[]; rationale?: string };
+          if (!Array.isArray(j.actions) || j.actions.length > 3 || j.actions.some(a => !a || !tools.includes(a.tool) || (a.args !== undefined && (!a.args || typeof a.args !== "object" || Array.isArray(a.args))))) throw new Error("invalid actions");
+          const actions = j.actions;
+          if (accepts && !accepts(actions)) throw new Error("actions do not match seeded demo step");
+          return { actions, rationale: String(j.rationale ?? "").slice(0, 300) || "(no rationale)", attempts: reasons, brain: label };
+        } catch (e) {
+          const why = e instanceof Error ? e.message.replace(/key=[^&\s]+/g, "key=***").slice(0, 80) : "error";
+          if (/429/.test(why)) this.cooldown.set(label, Date.now() + 60_000);
+          reasons.push(label + ": " + why);
+        }
       }
-      try {
-      const text = await this.complete(vendor, system, prompt);
-      const j = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as { actions?: Action[]; rationale?: string };
-      if (!Array.isArray(j.actions) || j.actions.length > 3 || j.actions.some(a => !a || !tools.includes(a.tool) || (a.args !== undefined && (!a.args || typeof a.args !== "object" || Array.isArray(a.args))))) throw new Error("invalid actions");
-      const actions = j.actions;
-      return { actions, rationale: String(j.rationale ?? "").slice(0, 300) || "(no rationale)", attempts: reasons, brain: vendor + ":" + env(VENDOR[vendor].model, VENDOR[vendor].defaultModel) };
-    } catch (e) {
-      const why = e instanceof Error ? e.message.replace(/key=[^&\s]+/g, "key=***").slice(0, 80) : "error";
-      if (/429/.test(why)) this.cooldown.set(vendor, Date.now() + 60_000);
-      reasons.push(vendor + ": " + why);
-      }
+      if (pass || !candidates.every(({vendor, model}) => (this.cooldown.get(vendor + ":" + model) ?? 0) > Date.now())) break;
+      const earliest = Math.min(...this.cooldown.values());
+      await new Promise(resolve => setTimeout(resolve, Math.max(1000, earliest - Date.now())));
     }
     return { ...fallback(), attempts: reasons, brain: "mock-fallback(" + reasons.join(", ") + ")" };
   }
 
-  private async complete(vendor: Vendor, system: string, user: string): Promise<string> {
+  private async complete(vendor: Vendor, model: string, system: string, user: string): Promise<string> {
     const cfg = VENDOR[vendor];
     const key = env(cfg.key);
     if (!key) throw new Error("no key");
-    const model = env(cfg.model) || cfg.defaultModel;
     const signal = AbortSignal.timeout(Number(env("LLM_TIMEOUT_MS", "25000")));
     if (vendor === "gemini") {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
