@@ -2,6 +2,8 @@
 
 This repository was imported from a ZIP after development on another computer. Its feature-by-feature commits record the import date. The original Git history was unavailable.
 
+> **Build timeline:** Contracts, local Anvil agents, and the dashboard were built on 4 Dec 2026, imported into this repository feature-by-feature, then followed by live Tachi Signet deployment, real-LLM sweep, Verdict Verifier, `@omerta/mcp`, Try It panel, and Azure deployment commits on 4–5 Dec 2026.
+
 **Every AI cartel swears silence. Omertà pays whoever breaks it, and never names who did.**
 
 Omertà is a leniency program for AI agent cartels, enforced by smart contracts on Bitcoin Signet through Tachi. Seller agents sell a data signal to buyer agents over x402. If sellers sign a price-fixing pact and actually sell at the cartel price, anyone holding the signed pact can turn it in through commit-reveal from a fresh key. Every corroborated member, the confessor included, is convicted identically in public; the reporter is paid at a fresh address the protocol never links to them; overcharged buyers are refunded.
