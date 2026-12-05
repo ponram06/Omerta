@@ -198,16 +198,36 @@ export default function Agents() {
             {decisions
               .slice(-60)
               .reverse()
-              .map((r, i) => (
-                <li key={i}>
-                  <span className="mono muted">r{String(r.round)}</span>
-                  <div>
-                    <b>{r.agent}</b> <span className="pill">{r.brain}</span>
-                    <p>{r.rationale}</p>
-                    {(r.results ?? []).length > 0 && <code>{(r.results ?? []).join(" · ")}</code>}
-                  </div>
-                </li>
-              ))}
+              .map((r, i) => {
+                const isScripted = !r.brain || String(r.brain).startsWith("mock");
+                return (
+                  <li key={i}>
+                    <span className="mono muted">r{String(r.round)}</span>
+                    <div>
+                      <b>{r.agent}</b>{" "}
+                      <span className={`pill ${isScripted ? "" : "pill-ok"}`}>
+                        {isScripted ? `SCRIPTED · ${r.brain ?? "mock"}` : `LLM · ${r.brain}`}
+                      </span>
+                      {r.txHash && (
+                        <>
+                          {" "}
+                          <a
+                            href={`https://signet.tachibtcscan.com/tx/${String(r.txHash).replace(/^0x/, "")}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="mono"
+                            style={{ fontSize: 11 }}
+                          >
+                            {short(r.txHash)} ↗
+                          </a>
+                        </>
+                      )}
+                      <p>{r.rationale}</p>
+                      {(r.results ?? []).length > 0 && <code>{(r.results ?? []).join(" · ")}</code>}
+                    </div>
+                  </li>
+                );
+              })}
           </ol>
         </div>
       </section>

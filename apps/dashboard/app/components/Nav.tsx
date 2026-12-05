@@ -14,7 +14,13 @@ export const PAGES = [
   { href: "/protocol", label: "Protocol" },
 ];
 
-const SRC_LABEL = { connecting: "CONNECTING", indexer: "LIVE", files: "CACHED RUN", bundled: "DEMO SNAPSHOT", offline: "OFFLINE" } as const;
+const SRC_LABEL = {
+  connecting: "CONNECTING",
+  indexer: "LIVE SIGNET",
+  files: "CACHED RUN",
+  bundled: "5 DEC SNAPSHOT",
+  offline: "OFFLINE",
+} as const;
 
 export function Nav() {
   const path = usePathname();
@@ -36,6 +42,7 @@ export function Nav() {
         <span className={`chip ${live ? "chip-acid" : "chip-ghost"}`} title={`data source: ${src}`}>
           <i className="dot" />
           {SRC_LABEL[src]}
+          {d?.lastBlock ? <span className="mono">#{String(d.lastBlock)}</span> : null}
         </span>
         {demo && (
           <span className={`chip ${demo.ok ? "chip-mint" : "chip-red"}`} title={`demo finished ${demo.finishedAt}`}>

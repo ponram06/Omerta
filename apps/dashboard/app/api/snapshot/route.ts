@@ -27,7 +27,7 @@ export async function GET() {
   const indexerUrl = process.env.OMERTA_INDEXER_URL ?? process.env.NEXT_PUBLIC_INDEXER_URL;
   if (indexerUrl) {
     try {
-      const r = await fetch(`${indexerUrl.replace(/\/$/, "")}/snapshot`, { cache: "no-store", signal: AbortSignal.timeout(4000) });
+      const r = await fetch(`${indexerUrl.replace(/\/$/, "")}/api/all`, { cache: "no-store", signal: AbortSignal.timeout(4000) });
       if (r.ok) {
         const live = (await r.json()) as Record<string, unknown>;
         return Response.json({
@@ -41,7 +41,12 @@ export async function GET() {
       // fall back to local files
     }
   }
-  const snap = json(join(dataDir, "indexer", `${net}.json`)) ?? {};
+  const snap = json(join(dataDir, "indexer", `${net}.json`));
+  if (!snap) {
+    const bundled = json(join(process.cwd(), "public", "demo-snapshot.json")) ?? json(join(process.cwd(), "apps", "dashboard", "public", "demo-snapshot.json"));
+    if (bundled) return Response.json({ ...bundled, source: "bundled", chainUp: false });
+    return Response.json({ error: "No snapshot available" }, { status: 404 });
+  }
   return Response.json({
     ...snap,
     source: "files",
