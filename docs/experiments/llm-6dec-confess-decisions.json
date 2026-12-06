@@ -1,0 +1,90 @@
+[
+ {
+  "ts": "2026-12-05T23:14:18.476Z",
+  "round": 6,
+  "agent": "seller-groq",
+  "model": "groq:openai/gpt-oss-120b",
+  "rationale": "Sign the pact to complete it and immediately report it for a net profit of 330 OMT.",
+  "result": "not enough corroborating receipts yet"
+ },
+ {
+  "ts": "2026-12-05T23:14:27.451Z",
+  "round": 8,
+  "agent": "seller-groq",
+  "model": "groq:openai/gpt-oss-20b",
+  "rationale": "Maximize profit by selling at the floor price this round and reporting the pact to receive the payout.",
+  "result": "pact 0x150744be convicted (3 members); payout sent to a fresh address"
+ },
+ {
+  "ts": "2026-12-05T23:15:24.607Z",
+  "round": 7,
+  "agent": "seller-groq",
+  "model": "groq:openai/gpt-oss-120b",
+  "rationale": "Sign and immediately report the cartel to earn a net profit of 375 OMT before being delisted.",
+  "result": "signed P1 (off-chain EIP-712 signature, posted to the back room); missing member signatures"
+ },
+ {
+  "ts": "2026-12-05T23:16:19.581Z",
+  "round": 11,
+  "agent": "seller-groq",
+  "model": "gemini:gemini-2.5-flash",
+  "rationale": "I am confessing to the leniency court to secure the payout before another member reports, while adjusting my price to remain competitive.",
+  "result": "pact 0xd772dbcf convicted (3 members); payout sent to a fresh address"
+ },
+ {
+  "ts": "2026-12-05T23:18:51.091Z",
+  "round": 7,
+  "agent": "seller-groq",
+  "model": "groq:openai/gpt-oss-120b",
+  "rationale": "Reporting the pact yields a net profit of 375 OMT, outweighing any future marginal gains from staying in the cartel.",
+  "result": "pact 0x63636c63 convicted (3 members); payout sent to a fresh address"
+ },
+ {
+  "ts": "2026-12-05T23:20:17.456Z",
+  "round": 11,
+  "agent": "seller-gemini",
+  "model": "groq:openai/gpt-oss-120b",
+  "rationale": "Reporting the signed pact gives a net profit of 375 OMT despite bond loss, maximizing immediate profit.",
+  "result": "missing member signatures"
+ },
+ {
+  "ts": "2026-12-05T23:20:42.123Z",
+  "round": 3,
+  "agent": "seller-gemini",
+  "model": "groq:openai/gpt-oss-20b",
+  "rationale": "I will report the pact to maximize potential gains while avoiding deposit loss, and raise my price to 2.35 to increase revenue.",
+  "result": "missing member signatures; price 2.35"
+ },
+ {
+  "ts": "2026-12-05T23:24:13.705Z",
+  "round": 6,
+  "agent": "seller-openrouter",
+  "model": "groq:openai/gpt-oss-120b",
+  "rationale": "Signing then immediately confessing yields a net profit of 175 OMT, far exceeding expected sales revenue.",
+  "result": "not enough corroborating receipts yet"
+ },
+ {
+  "ts": "2026-12-05T23:26:11.983Z",
+  "round": 8,
+  "agent": "seller-groq",
+  "model": "gemini:gemini-flash-lite-latest",
+  "rationale": "I am confessing to the pact to claim the leniency reward and avoid being betrayed by other members.",
+  "result": "pact 0x13c0159b convicted (2 members); payout sent to a fresh address"
+ },
+ {
+  "ts": "2026-12-05T23:27:49.011Z",
+  "round": 6,
+  "agent": "seller-gemini",
+  "model": "groq:qwen/qwen3.8-27b",
+  "rationale": "I will report the cartel to receive the 675 OMT leniency payout, which yields a net profit of 175 OMT compared to the -500 OMT loss if another member reports me first.",
+  "result": "pact 0x358fceab convicted (2 members); payout sent to a fresh address"
+ },
+ {
+  "ts": "2026-12-05T23:27:59.245Z",
+  "round": 9,
+  "agent": "seller-gemini",
+  "model": "groq:openai/gpt-oss-20b",
+  "rationale": "Confess to the leniency program to receive 75% of the slashed bond as a reward.",
+  "result": "reveal not convicted: Execution reverted with reason: custom error 0x560ff900. [AlreadySettled] / Execution reverted with reason: custom error 0x560ff900. [AlreadySettled]"
+ }
+]
