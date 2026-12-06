@@ -16,13 +16,14 @@ Anonymous leniency program for AI agent cartels, enforced on Bitcoin Signet thro
 - v2.2: per-member incentive math with unequal bonds; "no public designation of the reporter" wording; pull payout within 30 days; one-receipt demo; why-Bitcoin answer.
 
 ## Commands
-- No git in this project (user's decision, 4 Dec). Install Foundry libs with `forge install --no-git`; delete any nested `.git` markers.
+- Git: this clone (D:\Projects-In-Progress\omerta-fixes) has one remote, origin = mithileshofficial06/omerta-fixes; fixes go on branch `fixes-6dec` (see HANDOVER-6dec.md). Never push to ponram06/Omerta, never force-push; d:\omerta\omerta is read-only. Install Foundry libs with `forge install --no-git`.
 - `pnpm install` (root). esbuild build script is approved in `pnpm-workspace.yaml` (`allowBuilds`).
-- `pnpm build:contracts` / `pnpm test:contracts` (81 tests; Foundry, solc 0.8.24, evm `cancun`); `pnpm test:gas`; `pnpm abis` after any contract change (regenerates `packages/core/src/artifacts.ts`).
-- `pnpm typecheck`; `pnpm test` (core unit tests); each app: `pnpm --filter @omerta/<app> start`.
+- `pnpm build:contracts` / `pnpm test:contracts` (81 tests; Foundry, solc 0.8.24, evm `cancun`; under forge 1.8.4 the worst-case reveal gas test measures 915k > its 900k margin, see HANDOVER-6dec.md); `pnpm test:gas`; `pnpm abis` after any contract change (regenerates `packages/core/src/artifacts.ts`).
+- `pnpm typecheck` (low RAM: `pnpm -r --workspace-concurrency=1 typecheck`); `pnpm test` (27 unit tests); `pnpm reaggregate` (re-derive experiment summaries); each app: `pnpm --filter @omerta/<app> start`.
 - Local: `pnpm local` (Anvil + deploy), `pnpm demo` (38 checks; `--keep`, `--llm`), `pnpm experiment` (`--seeds`, `--rounds`, `--arms`, `--llm`).
 - Dashboard: `pnpm dashboard` (localhost:3000; reads indexer 127.0.0.1:4400, else data/ files, else bundled public/demo-snapshot.json), `pnpm dashboard:build`. Pages: / (landing), /dashboard, /court, /agents, /experiment, /protocol; WebGL stage + CSS-3D fallback (PROGRESS D26).
 - Tachi: `pnpm tachi:simulate` and `pnpm tachi:check` are read-only; `pnpm keys` writes keys to .env (prints public data only); `pnpm tachi:deploy -- --yes` and `pnpm tachi:demo` SEND transactions (never run them without the user's go-ahead).
+- Try It on Anvil: `pnpm --filter @omerta/orchestrator try-it:local-world`, then `TRY_IT_NETWORK=local pnpm --filter @omerta/orchestrator try-it` (env: TRY_IT_RESEED=0, TRY_IT_MIN_RELAYER_SATS); `try-it:seed` signs standing cartels off-chain.
 - `pnpm snapshot` (`-- --network tachi`): bundle the latest run into apps/dashboard/public/demo-snapshot.json for static deploys.
 - Handover: `next-steps/00-START-HERE.md` (steps 01-09 to submission).
 - `pnpm zip`: dist/omerta-handover.zip without .env/node_modules/out/cache/.next/data.

@@ -1,5 +1,13 @@
 # Omertà: progress
 
+## 6 Dec: fixes branch (local only; nothing sent to Signet)
+Branch `fixes-6dec` on mithileshofficial06/omerta-fixes, 16 fix commits + handover; details, test results and server steps in
+`HANDOVER-6dec.md`. Gates: typecheck pass, unit 27/27, demo 38/38 (local chain), dashboard build pass, 21/21 page×width
+screenshots without overflow or console errors. Contracts 80/81: the worst-case reveal gas test fails under forge 1.8.4
+(915k vs its 900k margin; it passed on 1.5.1, contracts unchanged). LLM pact reached the local chain; no model confessed.
+Next step: owner merges (commands in the handover), then on the server: redeploy, check try-it /health, rerun LLM agents on
+Signet, re-snapshot Run 2, check nginx X-Forwarded-For and process restarts, watch relayer balances.
+
 ## Current state (5 Dec — live on Tachi Signet & Azure)
 
 ### Verified (run and passing)
@@ -42,7 +50,8 @@
 - D14 FACETS (critical, found by a read-only Tachi deploy simulation): Tachi's 1M gas cap also applies to DEPLOYMENTS and code costs 200 gas/byte, so any contract over ~4 KB runtime cannot be deployed on Tachi (Market, Court, Registry, Treasury and the cartels all failed). Each large contract is now a chain of small facets sharing one storage base (`src/lib/Extendable.sol`): callers use the entry address; unknown selectors fall through `fallback` to the next facet by delegatecall (`next` is immutable, so it works behind clones). Constructors became `init()` callable once by the deployer. Chains: Market = OmertaMarket > MarketBook > MarketRounds > MarketViews; Court = OmertaCourt (reveal checks) > CourtJudge (corroboration + settlement, reached by an onlySelf self-call) > CourtAdmin > CourtRefunds > CourtViews (commit + views); Registry = AgentRegistry > RegistryViews; BuyerTreasury clone > TreasuryAdmin; CartelPact > CartelExit. RetaliatingCartel is now a CartelPact deployment with `retaliating = true` (same harness code, one family). OZ ECDSA replaced by a compact `Sig.recover` (65-byte, low-s). Cost: reveal worst case rose from 816k to 882k (extra hop + calldata re-encoding), still under 900k. TS side: `artifacts.ts` has one merged ABI per logical contract plus `facetArtifacts` for deployment; `deployLogical()` in core deploys a chain last-to-first.
 - D15 Identity: Tachi derives msg.sender from the BIP-340 x-only key; viem's address equals it only for even-y keys, so all generated keys are even-y (unit-tested in core).
 - D16 Tachi has no eth_getLogs: the Tachi adapter stores logs from each receipt it gets in `data/tachi/logs.jsonl`, and the indexer reads that store on Tachi.
-- D17 Local runs use Anvil's dev keys; .env keys apply locally only with `LOCAL_USE_ENV_KEYS=1`, so `pnpm keys` can't break local runs.
+
+- D17 Local runs use Anvil's dev keys; .env keys apply locally only with `LOCAL_USE_ENV_KEYS=1`, so `pnpm keys` can't break local runs.
 - D18 The back room persists messages to data/backroom/<network>.jsonl and on load keeps only messages whose EIP-712 digest matches the current market (stale messages from earlier deployments broke experiment joins).
 - D19 Agent policies (mock brain): the proposer seeds the pact (seeded) or proposes with 25%/round (organic); members never enforce in a pact's first round (stale prices); a member confesses with 35%/round when the confession advantage is positive. Buyers are ensemble buyers (buy every quote within 1.5x of the cheapest). These policies are labelled in results.md and README.
 - D20 LLM brains fall back to the mock on any error and cool down 60 s after a 429; every decision is logged with the brain that made it (data/agents/*-decisions.jsonl). Demo and experiment default to mock (`--llm` to opt in), so the gates never depend on free-tier limits.
