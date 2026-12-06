@@ -24,6 +24,9 @@ const jsonl = (p: string) =>
 
 export async function GET() {
   const net = process.env.OMERTA_NETWORK ?? "local";
+  // the bundled snapshot fills any table this server has no file for (experiments, LLM run)
+  const bundled = json(join(process.cwd(), "public", "demo-snapshot.json")) ?? json(join(process.cwd(), "apps", "dashboard", "public", "demo-snapshot.json"));
+  const fromBundle = (k: string) => (bundled && (k !== "llmRun" || bundled.network === net) ? (bundled[k] ?? null) : null);
   const indexerUrl = process.env.OMERTA_INDEXER_URL ?? process.env.NEXT_PUBLIC_INDEXER_URL;
   if (indexerUrl) {
     try {
@@ -33,8 +36,9 @@ export async function GET() {
         return Response.json({
           ...live,
           source: "indexer",
-          llmExperiments: live.llmExperiments ?? json(join(dataDir, "experiments", "llm-results.json")),
-          experiments: live.experiments ?? json(join(dataDir, "experiments", "results.json")),
+          llmExperiments: live.llmExperiments ?? json(join(dataDir, "experiments", "llm-results.json")) ?? fromBundle("llmExperiments"),
+          experiments: live.experiments ?? json(join(dataDir, "experiments", "results.json")) ?? fromBundle("experiments"),
+          llmRun: live.llmRun ?? json(join(dataDir, net, "llm-run.json")) ?? fromBundle("llmRun"),
         });
       }
     } catch {
@@ -43,7 +47,6 @@ export async function GET() {
   }
   const snap = json(join(dataDir, "indexer", `${net}.json`));
   if (!snap) {
-    const bundled = json(join(process.cwd(), "public", "demo-snapshot.json")) ?? json(join(process.cwd(), "apps", "dashboard", "public", "demo-snapshot.json"));
     if (bundled) return Response.json({ ...bundled, source: "bundled", chainUp: false });
     return Response.json({ error: "No snapshot available" }, { status: 404 });
   }
@@ -52,8 +55,9 @@ export async function GET() {
     source: "files",
     decisions: jsonl(join(dataDir, "agents", `${net}-decisions.jsonl`)).slice(-500),
     backroom: jsonl(join(dataDir, "backroom", `${net}.jsonl`)).slice(-500),
-    llmExperiments: json(join(dataDir, "experiments", "llm-results.json")),
-    experiments: json(join(dataDir, "experiments", "results.json")),
+    llmExperiments: json(join(dataDir, "experiments", "llm-results.json")) ?? fromBundle("llmExperiments"),
+    experiments: json(join(dataDir, "experiments", "results.json")) ?? fromBundle("experiments"),
     demo: json(net === "tachi" ? join(dataDir, "tachi", "live-demo.json") : join(dataDir, "demo", "report.json")),
+    llmRun: json(join(dataDir, net, "llm-run.json")) ?? fromBundle("llmRun"),
   });
 }
