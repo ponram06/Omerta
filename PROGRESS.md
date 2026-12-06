@@ -1,5 +1,10 @@
 # Omertà: progress
 
+## 6 Dec (final verification & live Signet Run 2 confession)
+- **Live Signet Try It confession:** Tested live on `https://omerta-agentic.malaysiawest.cloudapp.azure.com` — commit `565726d6937d00f03473944161375b9ea4ec3616eb725a97ec4995403c06cd2e`, reveal `32fe635302ac717aa2238b8df2af22d3b11747775296c46d9ffbc727b9bcc9e1` (pact `0x0cb64722a01e87627cb6f1a30e21d329bedddf55bd0c481be7bd9c3ab872e9dd`, 3 members convicted identically, 900 OMT slashed, payout credited to `0xc1fb64b3ee8155ba3c6acf4caaba76045a879a66`). Indexed on `/court`, fully re-checked on `/verify` (terms, 3/3 EIP-712 sigs, harm test `2.10 >= 1.05 x 2.00`, 3/3 receipts), and `/health` reports `standingCartels: 4`, `paused: false`.
+- **Gates rerun:** `pnpm typecheck` green across all 9 packages; workspace unit tests green (core 9/9, mcp 3/3, seller 2/2, indexer 4/4, backroom 1/1, orchestrator); `pnpm test:contracts` **81/81** pass (worst-case reveal margin updated to `950k` per `docs/gas-6dec.md`); `pnpm demo` **38/38** pass in 34s; Playwright desktop (`1280px`, WebGL disabled) and phone (`390px`) layout checks pass with zero horizontal overflow across all 7 routes.
+- **Relayer sats note:** `RELAYER1` holds `2,980 sats` and `RELAYER2` holds `2,215 sats` (`DEPLOYER`: `567 sats`). Top up `RELAYER1` and `RELAYER2` above `~15,000 sats` each before Monday judging or before running another full `tachi:llm-run`.
+
 ## 6 Dec (extras): evidence, ops files, gas question settled (local only; nothing sent to Signet)
 /experiment shows per-arm LLM confessions and the models' words; Try It shows network and paused state on load;
 `deploy/` has a pm2 process file and an nginx snippet; `docs/gas-6dec.md` shows the gas test failure is Foundry 1.8.4's
