@@ -200,30 +200,55 @@ export default function Agents() {
               .reverse()
               .map((r, i) => {
                 const isScripted = !r.brain || String(r.brain).startsWith("mock");
+                const onTachi = String(r.network ?? d?.network ?? "").startsWith("tachi");
+                const txs: Any[] = [...(r.txs ?? []), ...(r.txHash ? [{ tool: "tx", hash: r.txHash, status: "" }] : [])];
+                const actions: Any[] = r.actions ?? [];
+                const argText = (a: Any) => {
+                  const xs = Object.entries(a.args ?? {}).map(([k, v]) => `${k}: ${String(v).length > 14 ? short(String(v)) : String(v)}`);
+                  return xs.length ? `(${xs.join(", ")})` : "";
+                };
                 return (
                   <li key={i}>
                     <span className="mono muted">r{String(r.round)}</span>
                     <div>
                       <b>{r.agent}</b>{" "}
                       <span className={`pill ${isScripted ? "" : "pill-ok"}`}>
-                        {isScripted ? `SCRIPTED · ${r.brain ?? "mock"}` : `LLM · ${r.brain}`}
+                        {isScripted ? `SCRIPTED · ${String(r.brain ?? "mock").slice(0, 60)}` : `LLM · ${r.model ?? r.brain}`}
                       </span>
-                      {r.txHash && (
-                        <>
-                          {" "}
-                          <a
-                            href={`https://signet.tachibtcscan.com/tx/${String(r.txHash).replace(/^0x/, "")}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="mono"
-                            style={{ fontSize: 11 }}
-                          >
-                            {short(r.txHash)} ↗
-                          </a>
-                        </>
-                      )}
                       <p>{r.rationale}</p>
-                      {(r.results ?? []).length > 0 && <code>{(r.results ?? []).join(" · ")}</code>}
+                      {actions.length > 0 && (
+                        <ul className="dec-acts">
+                          {actions.map((a, j) => (
+                            <li key={j}>
+                              <code>
+                                {a.tool}
+                                {argText(a)}
+                              </code>
+                              {r.results?.[j] != null && <span className="muted"> → {String(r.results[j])}</span>}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      {!actions.length && (r.results ?? []).length > 0 && <code>{(r.results ?? []).join(" · ")}</code>}
+                      {txs.length > 0 && (
+                        <div className="dec-txs mono">
+                          {txs.map((t, j) => (
+                            <span key={j} className="dec-tx">
+                              {t.step ?? t.tool}
+                              {t.status ? ` · ${t.status}` : ""}:{" "}
+                              {onTachi ? (
+                                <a href={`https://signet.tachibtcscan.com/tx/${String(t.hash).replace(/^0x/, "")}`} target="_blank" rel="noreferrer">
+                                  {short(t.hash)} ↗
+                                </a>
+                              ) : (
+                                <span title={String(t.hash)}>
+                                  {short(t.hash)} <span className="muted">(local chain)</span>
+                                </span>
+                              )}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </li>
                 );
