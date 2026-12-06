@@ -41,13 +41,23 @@ export function readBackroom(file: string): StoredMsg[] {
     .map((l) => JSON.parse(l, (_k, x) => (x && typeof x === "object" && typeof x.$n === "string" ? BigInt(x.$n) : x)));
 }
 
+/**
+ * Messages that belong to the current deployment: the digest binds chainId + market address, and
+ * the message arrived after the deployment. A fresh Anvil reuses the same addresses run after run,
+ * so the digest alone let pacts from an earlier run (the demo, a previous experiment) reappear as
+ * ghost proposals that agents signed and joined.
+ */
+export function currentMessages(all: StoredMsg[], chainId: number, market: Address, deployedAt?: string): StoredMsg[] {
+  return all.filter(
+    (m) =>
+      m.msg && m.digest && msgDigest(chainId, market, m.msg) === m.digest && (!deployedAt || (m.receivedAt ?? "") >= deployedAt),
+  );
+}
+
 export async function startBackroom(o: BackroomOptions): Promise<Server> {
   const { om } = o;
   const file = o.file ?? backroomFile(om.d.network);
-  // keep only messages signed for THIS deployment (the digest binds the market address)
-  const msgs: StoredMsg[] = readBackroom(file).filter(
-    (m) => m.msg && m.digest && msgDigest(om.chainId, om.addr("OmertaMarket"), m.msg) === m.digest,
-  );
+  const msgs: StoredMsg[] = currentMessages(readBackroom(file), om.chainId, om.addr("OmertaMarket"), om.d.deployedAt);
   const anchored = new Map<string, Hex>();
   const log = o.log ?? (() => {});
   return serveJson(o.port, {
