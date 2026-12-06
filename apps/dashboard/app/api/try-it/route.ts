@@ -59,9 +59,31 @@ function checkLimits(
 // Tachi's ~60 reads/min.
 const statusCache = new Map<string, { at: number; body: Record<string, unknown> }>();
 
+/**
+ * What the panel needs before the first click: which network the trigger runs on, whether it is
+ * paused for relayer sats, and whether any standing cartel is left. Balances are not passed on.
+ */
+async function health() {
+  const base = process.env.OMERTA_TRY_IT_URL;
+  if (!base) return NextResponse.json({ ok: false, unavailable: true });
+  try {
+    const r = await fetch(`${base.replace(/\/$/, "")}/health`, { cache: "no-store", signal: AbortSignal.timeout(4000) });
+    const h = (await r.json()) as { network?: string; paused?: boolean; standingCartels?: number; reseed?: boolean };
+    return NextResponse.json({
+      ok: r.ok,
+      network: h.network === "local" ? "local" : "tachi",
+      paused: Boolean(h.paused),
+      noCartelsLeft: h.standingCartels === 0 && h.reseed === false,
+    });
+  } catch {
+    return NextResponse.json({ ok: false, unavailable: true });
+  }
+}
+
 /** Settlement status of one Tachi tx, from tachi_txStatus?hash=<64 hex> (the only accepted form). */
 export async function GET(req: Request) {
   const url = new URL(req.url);
+  if (url.searchParams.has("health")) return health();
   const tx = url.searchParams.get("tx")?.trim();
   if (!tx || !/^(0x)?[0-9a-fA-F]{64}$/.test(tx)) {
     return NextResponse.json({ ok: false, error: "Invalid tx hash" }, { status: 400 });

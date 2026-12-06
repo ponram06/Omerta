@@ -28,6 +28,20 @@ export function TryItPanel() {
   const [res, setRes] = useState<TryResult | null>(null);
   const [noCartelsLeft, setNoCartelsLeft] = useState(false);
   const [local, setLocal] = useState(false);
+  const [paused, setPaused] = useState(false);
+
+  // learn the network and the trigger's state on load, not only after the first click
+  useEffect(() => {
+    fetch("/api/try-it?health=1")
+      .then((r) => r.json())
+      .then((h: { ok?: boolean; network?: string; paused?: boolean; noCartelsLeft?: boolean }) => {
+        if (!h.ok) return;
+        setLocal(h.network === "local");
+        setPaused(Boolean(h.paused));
+        if (h.noCartelsLeft) setNoCartelsLeft(true);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (!res?.ok || !res.txHash || res.network === "local" || res.l1Txid || res.status === "failed") return;
@@ -59,6 +73,7 @@ export function TryItPanel() {
       const data = (await r.json()) as TryResult;
       if (data.noCartelsLeft) setNoCartelsLeft(true);
       if (data.network) setLocal(data.network === "local");
+      if (data.paused !== undefined) setPaused(Boolean(data.paused));
       setRes(data);
     } catch (e) {
       setRes({ ok: false, error: e instanceof Error ? e.message : "Live actions unavailable" });
@@ -86,6 +101,11 @@ export function TryItPanel() {
         </button>
         <span className="small muted">Relayers pay gas via ERC-2771 forwarder. Every click submits a new {local ? "local-chain" : "Signet"} tx.</span>
       </div>
+      {paused && !res && (
+        <p className="small" style={{ margin: "12px 0 0", color: "var(--ink-2)" }}>
+          Live actions are paused right now: the relayers that pay gas are low on sats. The recorded runs on this page are unaffected.
+        </p>
+      )}
 
       {res && (
         <div style={{ padding: "0 18px 18px", fontSize: 13 }} className="mono">

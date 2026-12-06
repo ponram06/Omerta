@@ -255,6 +255,7 @@ const server = createServer(async (req, res) => {
         relayer1Sats: s1,
         relayer2Sats: s2,
         paused: s1 < MIN_RELAYER_SATS || s2 < MIN_RELAYER_SATS,
+        reseed: RESEED,
       }),
     );
     return;
