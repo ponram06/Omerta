@@ -53,3 +53,7 @@ The specifications the agent built from are committed: `docs/04-technical-spec.m
 ## Automated verification, 5 December 2026
 
 The relayer now checks that a requested permissionless call targets the configured deployment, including the alternate retaliation harness. Four regression cases covered unknown targets, inherited property names, the configured court, and the configured harness. This was an automated review. Team review and sign-off are pending.
+
+## 6 December 2026 fixes
+
+The 6 Dec fixes (Try It standing-cartel window and confession argument order, LLM payoff table and short pact IDs, `tachi:llm-run`, L1 anchor tracking and `/verify` re-check, experiment summary re-aggregation, CoinGecko signal defaults, landing-page proof strip, and phone layout fixes) were AI-assisted and reviewed by the team against the test suite (81/81 contract tests, workspace unit tests, typecheck, and live Signet checks).
