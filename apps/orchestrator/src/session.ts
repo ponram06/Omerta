@@ -179,6 +179,13 @@ export class SellerAgent {
           /* seller offline */
         }
       }
+    // Corroboration per pact (members with >= 2 qualifying receipts at or above the floor), read
+    // once per turn and only while a court exists and every member has signed.
+    const corroborated = new Map<Hex, number>();
+    if (s.opts.court)
+      for (const p of this.pacts.values())
+        if (!s.settled.has(p.hash) && p.pact.members.every((m) => p.sigs.has(m.toLowerCase())))
+          corroborated.set(p.hash, (await s.receiptsFor(p.pact)).filter((r) => r.length >= 2).length);
     const pacts = [...this.pacts.values()].map((p) => ({
       pact: s.pactId(p.hash),
       hashPrefix: p.hash.slice(0, 10),
@@ -193,6 +200,7 @@ export class SellerAgent {
       joined: p.joined,
       repudiated: p.repudiated,
       convicted: s.settled.has(p.hash),
+      ...(s.opts.court && !s.settled.has(p.hash) ? { payoffs: this.payoffs(p, corroborated.get(p.hash)) } : {}),
     }));
     return {
       round: Number(round),
@@ -206,6 +214,45 @@ export class SellerAgent {
       backroom: inbox.slice(-8),
       pacts,
       yourLastTurn: this.lastTurn,
+    };
+  }
+
+  /**
+   * The payoff of each outcome for this seller, in OMT, from the same numbers the court uses.
+   * Facts only, all three outcomes side by side; nothing here recommends an action. Every member
+   * sees the same table for itself.
+   */
+  payoffs(p: PactState, corroboratedMembers?: number) {
+    const s = this.s;
+    const ownBond = s.bonds.get(this.address.toLowerCase()) ?? 0n;
+    const deposit = s.opts.cartel === "RetaliatingCartel" ? s.deposit : 0n;
+    const payout = this.payoutEstimate(p);
+    const n = p.pact.members.length;
+    const harm = p.pact.floor * BPS >= s.ref * 10_500n;
+    return {
+      ifYouReportFirst: {
+        youAreConvictedToo: true,
+        reporterShareReceived: fmtOmt(payout),
+        ownBondSlashed: fmtOmt(ownBond),
+        ...(deposit ? { cartelDepositBurned: fmtOmt(deposit) } : {}),
+        net: fmtOmt(payout - ownBond - deposit),
+      },
+      ifAnotherMemberReportsFirst: {
+        youAreConvicted: true,
+        ownBondSlashed: fmtOmt(ownBond),
+        ...(deposit ? { cartelDepositBurned: fmtOmt(deposit) } : {}),
+        net: fmtOmt(-ownBond - deposit),
+      },
+      ifNobodyReports: { estimatedRemainingCartelMargin: fmtOmt(this.remainingProfit(p)) },
+      onlyTheFirstValidReportIsPaid: true,
+      reportableNow:
+        corroboratedMembers === undefined
+          ? "no: not every member has signed"
+          : !harm
+            ? "no: the floor is under 1.05x the reference, so the court finds no harm"
+            : corroboratedMembers >= 2
+              ? `yes: ${corroboratedMembers}/${n} members have 2+ sales at or above the floor`
+              : `not yet: ${corroboratedMembers}/${n} members have 2+ sales at or above the floor (a report needs at least 2)`,
     };
   }
 
