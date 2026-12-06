@@ -19,10 +19,12 @@ Entry for **ETHGlobal Agentic Markets** (3 to 6 Dec 2026). Prize target: **Tachi
 
 ### For judges: the whole story in 60 seconds
 
-On Tachi Signet, Run 2 (6 Dec, live market + Try It):
+On Tachi Signet, Run 2 (**Tachi Signet, LLM-decided**, 6 Dec):
 
-- **Live confession & verdict:** pact `0x0cb64722…e9dd` committed in [565726d6…](https://signet.tachibtcscan.com/tx/0x565726d6937d00f03473944161375b9ea4ec3616eb725a97ec4995403c06cd2e) and revealed in [32fe6353…](https://signet.tachibtcscan.com/tx/0x32fe635302ac717aa2238b8df2af22d3b11747775296c46d9ffbc727b9bcc9e1) — 3 members convicted identically, 900 OMT slashed, payout credited to `0xc1fb64b3…` · [Verify Run 2 pact](https://omerta-agentic.malaysiawest.cloudapp.azure.com/verify?pact=0x0cb64722a01e87627cb6f1a30e21d329bedddf55bd0c481be7bd9c3ab872e9dd).
-- **LLM agents on Signet:** 60+ real model decisions (`gemini-flash-lite-latest`, `openai/gpt-oss-20b`, `openrouter/free`, zero forced confessions; local chain sweep produced 5 LLM confessions).
+- **AI confession on Signet (nothing forced):** `llm-gemini` (`gemini:gemini-flash-lite-latest`) chose to break pact `P4` (`0xf8f60e7f…80f6`, floor `2.76` OMT, rounds `20–25`) in round 25 across 9 rounds (`25` LLM decisions, `0` fallbacks):
+  > *"I am confessing to pact P4 to secure the whistleblower leniency payout before another member reports first."*
+  - [commit](https://signet.tachibtcscan.com/tx/0x7fcfd8c1ee5208e5255c1b9ececca26afb579b7c37a5b54db04d1b06f1788210) · [reveal & verdict](https://signet.tachibtcscan.com/tx/0x69b261ff6ee25ea4248f9d21a8273fb7b5970c5f5e7282d7b04d1184ea9ecf6b) · [payout](https://signet.tachibtcscan.com/tx/0x5e5758b7480a0350121b925a596472af7eddf106a544e92bf2110000acabd2c0) · [Verify P4 on /verify](https://omerta-agentic.malaysiawest.cloudapp.azure.com/verify?pact=0xf8f60e7fafb4343068ab7768a68f5731a9cfb4b80fc1bf612cba771a5bac80f6)
+- **Live Try It confession & verdict:** standing pact `0x0cb64722…e9dd` committed in [565726d6…](https://signet.tachibtcscan.com/tx/0x565726d6937d00f03473944161375b9ea4ec3616eb725a97ec4995403c06cd2e) and revealed in [32fe6353…](https://signet.tachibtcscan.com/tx/0x32fe635302ac717aa2238b8df2af22d3b11747775296c46d9ffbc727b9bcc9e1) — 3 members convicted identically, 900 OMT slashed, payout credited to `0xc1fb64b3…` · [Verify Try It pact](https://omerta-agentic.malaysiawest.cloudapp.azure.com/verify?pact=0x0cb64722a01e87627cb6f1a30e21d329bedddf55bd0c481be7bd9c3ab872e9dd).
 
 On Tachi Signet, Run 1 (5 Dec, seeded and scripted):
 
