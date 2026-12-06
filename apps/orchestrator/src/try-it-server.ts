@@ -51,6 +51,20 @@ const sellers = dep.agents.sellers.map((s, i) => ({
   acct: privateKeyToAccount(roleKey(NET, `SELLER${i + 1}`)),
 }));
 
+function extraSellers(): typeof sellers {
+  const p = join(dataDir(NET), "llm-run-agents.json");
+  if (!existsSync(p)) return [];
+  try {
+    const raw = JSON.parse(readFileSync(p, "utf8")) as { name: string; key: Hex }[];
+    return raw.map((x) => {
+      const acct = privateKeyToAccount(x.key);
+      return { name: x.name, address: acct.address, acct };
+    });
+  } catch {
+    return [];
+  }
+}
+
 const standingPath = join(dataDir(NET), "standing-cartels.json");
 
 function loadStandingCartels(): StandingCartel[] {
@@ -119,9 +133,12 @@ async function handleBuy() {
   await ensureRelayersFunded();
   const ref = await om.read<bigint>("OmertaMarket", "refPrice");
   let activeSeller: (typeof sellers)[number] | undefined;
-  for (const s of sellers) {
-    const convicted = await om.read<boolean>("AgentRegistry", "isConvicted", [s.address]);
-    if (!convicted) {
+  for (const s of [...sellers, ...extraSellers()]) {
+    const [active, convicted] = await Promise.all([
+      om.read<boolean>("AgentRegistry", "isActive", [s.address]),
+      om.read<boolean>("AgentRegistry", "isConvicted", [s.address]),
+    ]);
+    if (active && !convicted) {
       activeSeller = s;
       break;
     }
