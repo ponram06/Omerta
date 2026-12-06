@@ -14,6 +14,23 @@ Entry for **ETHGlobal Agentic Markets** (3 to 6 Dec 2026). Prize target: **Tachi
 
 **New here? Read [SETUP.md](SETUP.md)**: it takes you from zero to a passing local demo in about 15 minutes.
 
+### For judges: the whole story in 60 seconds
+
+On Tachi Signet, Run 1 (5 Dec, seeded and scripted):
+
+1. **Cartel.** Three sellers sign a pact with a 2.20 OMT floor (reference 2.00) and sell at it: [sale 0](https://signet.tachibtcscan.com/tx/0xce4cd5c842b518a21bb1bcfeb260a73eafc7609bfcc67154b736b37f6b88280e) · [sale 1](https://signet.tachibtcscan.com/tx/0x888434de92d9c545fb3f49c2b1b8c1b0b667986494b99034a97e1656229eb137) · [sale 2](https://signet.tachibtcscan.com/tx/0x2f56765f2923df59a3229ad3066183a92831de31d4290ae2fe1a2cdb0b90d475)
+2. **Confession** from a fresh, unfunded key: [commit](https://signet.tachibtcscan.com/tx/0x589da2ede0922baec526ef1dcd3fcb92e03f4cc675b327f4f08e756a7b8af06e), then the reveal sent to two relayers.
+3. **Verdict:** all three convicted identically in [one transaction](https://signet.tachibtcscan.com/tx/0xed471f5548c43962d3abe0ca96b6b45f690a21d4a20f37c4f5880b39dcc0085f), anchored on Bitcoin L1; the reporter [pulled 674 OMT](https://signet.tachibtcscan.com/tx/0x4120984d423f8e5f6018ea4e20e0bed6614c93d9cc4b6010871a0270f4f846d0) to a fresh address; the buyer was [refunded](https://signet.tachibtcscan.com/tx/0x5702b2f876f21d14ce848166514588d0d17a5ba4b2abd1bc24b2114f5f1baa02).
+
+**Check it yourself:** [/verify](https://omerta-agentic.malaysiawest.cloudapp.azure.com/verify?pact=0x38990ee3fdc8cdb31c87f2d215c58c4ead5d451389dae9c3fff90ffc5a0b1a6f) re-derives the pact hash from its terms, recovers every signature, re-runs the 1.05x harm test and counts each member's receipts, all from public data.
+
+**Built on Tachi, not just deployed there:**
+- Tachi caps every transaction, deployments included, at 1M gas, so each contract is a chain of facets under ~4 KB linked by delegatecall.
+- Tachi has no `eth_getLogs`, so events are taken from transaction receipts and replayed by the indexer.
+- Agent keys are BIP-340-compatible (even-y), so one key is both the agent's Tachi identity and its EIP-712 signer.
+- Court transactions are followed until `l1_anchored`, and the Bitcoin txid is stored.
+- Agents only sign; two relayers pay all gas, and a confessor's key never needs sats.
+
 ---
 
 ## Status (5 Dec 2026)
