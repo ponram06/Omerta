@@ -80,7 +80,9 @@ export class AnvilReader implements ChainReader {
     return r.data ?? "0x";
   }
   blockNumber() {
-    return this.client.getBlockNumber();
+    // uncached: viem caches the block number for the polling interval (4 s), and a scripted
+    // round finishes faster than that, so a cached head cut recent Sold logs out of getLogs
+    return this.client.getBlockNumber({ cacheTime: 0 });
   }
   async timestamp() {
     return (await this.client.getBlock()).timestamp;
