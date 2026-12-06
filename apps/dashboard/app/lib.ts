@@ -38,7 +38,12 @@ export const omt = (v: unknown) => {
   const a = b < 0n ? -b : b;
   return `${b < 0n ? "-" : ""}${(a / WEI).toLocaleString("en-US")}.${((a % WEI) / 10n ** 16n).toString().padStart(2, "0")}`;
 };
-export const short = (a: unknown) => (typeof a === "string" && a.startsWith("0x") && a.length > 20 ? `${a.slice(0, 6)}…${a.slice(-4)}` : String(a ?? "-"));
+export const short = (a: unknown) =>
+  typeof a === "string" && a.startsWith("0x") && a.length > 20
+    ? `${a.slice(0, 6)}…${a.slice(-4)}`
+    : typeof a === "string" && /^[0-9a-f]{40,}$/i.test(a)
+      ? `${a.slice(0, 8)}…${a.slice(-4)}` // bare tx ids (Tachi / Bitcoin L1)
+      : String(a ?? "-");
 export const bytesText = (hex: unknown) => {
   if (typeof hex !== "string" || !hex.startsWith("0x")) return String(hex ?? "");
   let s = "";
