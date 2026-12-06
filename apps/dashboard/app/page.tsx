@@ -67,7 +67,7 @@ function SectionHead({ n, kicker, title, lead }: { n: string; kicker: string; ti
 const TX = (h: string) => `https://signet.tachibtcscan.com/tx/${h}`;
 /** Run 1 on Tachi Signet (5 Dec, seeded and scripted): the whole story in three transactions. */
 const RUN1_PACT = "0x38990ee3fdc8cdb31c87f2d215c58c4ead5d451389dae9c3fff90ffc5a0b1a6f";
-const PROOF = [
+const PROOF: { k: string; t: string; b: string; links: [string, string][] }[] = [
   {
     k: "01 · CARTEL",
     t: "Three sellers sign a pact and sell at its floor",
@@ -97,7 +97,44 @@ const PROOF = [
       ["re-check it yourself", `/verify?pact=${RUN1_PACT}`],
     ],
   },
-] as const;
+];
+
+const ADDR = (a: string) => `https://signet.tachibtcscan.com/address/${a}`;
+const bare = (h: string) => (h.startsWith("0x") ? h : `0x${h}`);
+/**
+ * The proof strip from a tachi:llm-run summary, when a model (not a script) confessed on Tachi
+ * Signet. Otherwise null, and the strip shows Run 1.
+ */
+function llmProof(run: Any): { lead: string; steps: typeof PROOF } | null {
+  const c = run?.confession;
+  if (!run || run.network !== "Tachi Signet" || !run.convicted || !c?.decidedByLlm || !run.pact) return null;
+  const model = String(c.brain).replace(/^[a-z]+:/, "");
+  const day = String(run.endedAt ?? "").slice(0, 10);
+  const tx = (label: string, h: unknown): [string, string][] => (typeof h === "string" && h ? [[label, TX(bare(h))]] : []);
+  return {
+    lead: `LLM run on ${day}: three AI sellers, every decision made by a model. Nothing in the script confesses; the confession below is a model's own choice. Every link opens the real transaction on the Tachi explorer.`,
+    steps: [
+      {
+        k: "01 · CARTEL",
+        t: "Three AI sellers sign a pact",
+        b: `Pact ${run.pact.id}: floor ${run.pact.floor} OMT for rounds ${run.pact.rounds}. Each seller's model decided whether to sign, join and price at the floor.`,
+        links: (run.sellers ?? []).map((x: Any) => [String(x.name), ADDR(String(x.address))] as [string, string]),
+      },
+      {
+        k: "02 · CONFESSION",
+        t: `${c.by} turns it in (${model})`,
+        b: `"${String(c.rationale).slice(0, 220)}"`,
+        links: [...tx("commit", c.commitTx), ...tx("reveal", c.revealTx)],
+      },
+      {
+        k: "03 · VERDICT",
+        t: "Every member convicted identically",
+        b: "The confessor is convicted too, in the same event; its payout goes to a fresh address nobody can link to it.",
+        links: [...tx("payout", c.payoutTx), ...(run.verifyPath ? [["re-check it yourself", String(run.verifyPath)] as [string, string]] : [])],
+      },
+    ],
+  };
+}
 
 const STEPS = [
   { k: "Market", t: "Bonded sellers, signed quotes", b: "Sellers post a bond (≥ 100 OMT or 5× recent revenue) and sell a signal over x402. Every quote is an EIP-712 signature; buyers pay through bonded treasuries." },
@@ -296,6 +333,7 @@ export default function Landing() {
   const demo = d?.demo;
   const drills: string[] = (demo?.checks ?? []).filter((c: Any) => String(c.section).startsWith("9.")).map((c: Any) => String(c.name));
   const exp = d?.experiments;
+  const proof = useMemo(() => llmProof(d?.llmRun), [d]);
 
   return (
     <div className="page landing">
@@ -377,10 +415,10 @@ export default function Landing() {
           n="00"
           kicker="PROOF ON TACHI SIGNET"
           title="Formed, confessed, convicted: three steps, all on-chain."
-          lead="Run 1 on 5 Dec (seeded and scripted). Every link opens the real transaction on the Tachi explorer; the last one re-checks the verdict from public data."
+          lead={proof?.lead ?? "Run 1 on 5 Dec (seeded and scripted). Every link opens the real transaction on the Tachi explorer; the last one re-checks the verdict from public data."}
         />
         <div className="cards3">
-          {PROOF.map((p) => (
+          {(proof?.steps ?? PROOF).map((p) => (
             <article key={p.k} className="card" data-reveal>
               <span className="card-k mono">{p.k}</span>
               <h3>{p.t}</h3>
