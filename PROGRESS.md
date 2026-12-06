@@ -1,5 +1,12 @@
 # Omertà: progress
 
+## 6 Dec (extras): evidence, ops files, gas question settled (local only; nothing sent to Signet)
+/experiment shows per-arm LLM confessions and the models' words; Try It shows network and paused state on load;
+`deploy/` has a pm2 process file and an nginx snippet; `docs/gas-6dec.md` shows the gas test failure is Foundry 1.8.4's
+accounting (deployed bytecode identical; Tachi charged 555,566 for the Run 1 reveal vs Foundry's 633,185). A larger LLM
+sweep was stopped after 2 runs: free-tier LLM quotas were exhausted (Gemini resets 13:30 IST). Next: owner merges,
+runs `scripts/server-finish.sh`, and runs the live LLM step after the quota reset.
+
 ## 6 Dec (Block 3): one-command server finish (local only; nothing sent to Signet)
 `tachi:llm-run` (fresh LLM sellers, nothing forces the confession) passed 2 of 2 on the local chain (qwen3, gpt-oss-20b
 confessed). `scripts/server-finish.sh` runs every post-merge server step; `--yes` adds the live Signet run. Snapshot keeps

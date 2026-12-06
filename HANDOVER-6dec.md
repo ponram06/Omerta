@@ -1,7 +1,7 @@
 # Handover: fixes of 6 Dec
 
 Branch `fixes-6dec` on https://github.com/mithileshofficial06/omerta-fixes, based on `main` at `f210322`.
-26 commits, one per fix, plus the handover updates. No contract, mechanism parameter or gas-design change. Nothing was sent to Tachi Signet;
+31 commits, one per fix, plus the handover updates. No contract, mechanism parameter or gas-design change. Nothing was sent to Tachi Signet;
 the only Signet calls were read-only (`tachi_txStatus` for the /verify re-check).
 
 Labels used below: **local chain** = Anvil 31337 on the dev laptop; **Tachi Signet** = chainId 1413695561.
@@ -37,6 +37,11 @@ Labels used below: **local chain** = Anvil 31337 on the dev laptop; **Tachi Sign
 | `c0dcda4` | `pnpm snapshot` and `/api/snapshot` keep the bundled experiment tables when the server has no data file for them (they went blank otherwise), and carry the LLM run summary. |
 | `f6bd1c0` | The landing proof strip switches to the Signet LLM run (the model's name, its rationale, commit/reveal/payout txs, /verify) when the snapshot holds one where a model confessed; otherwise it shows Run 1. |
 | `06f8b5e` | `scripts/server-finish.sh`: every server step below in one command. |
+| `88b01f3` | Experiment results record each LLM confession's model and rationale; the bundled LLM table carries them for the 6 Dec after run. |
+| `734916c` | /experiment: per arm, how many formed pacts a model turned in, and the models' own words for each conviction. |
+| `653426f` | Try It shows its network and a "paused: relayers low on sats" notice on page load (new `GET /api/try-it?health=1`, which passes on network, paused and no-cartels-left only, never balances). |
+| `89728c2` | `deploy/ecosystem.config.cjs` (pm2: site, indexer, try-it, restart on crash and reboot) and `deploy/nginx-omerta.conf` (the proxy headers the rate limit needs); `server-finish.sh` finds the try-it pm2 process itself. |
+| `3376ecb` | `docs/gas-6dec.md`: why the gas test fails under Foundry 1.8.4 (see below). |
 
 ## Test results (measured on 6 Dec)
 
@@ -49,14 +54,17 @@ Labels used below: **local chain** = Anvil 31337 on the dev laptop; **Tachi Sign
 | `pnpm dashboard:build` | pass |
 | Headless Chrome, 7 pages × 390/768/1440 px | 21/21 without horizontal overflow and without console errors (screenshots in `dist/screenshots-6dec/`, not committed) |
 
-### Known failure: one gas test under Foundry 1.8.4
-`test_gas_worstCaseReveal_5members_4receipts` measures **915,257 gas** against the test's own 900,000 safety margin
-(Tachi's cap is 1,000,000). The contracts are unchanged since `f210322` (`git diff f210322 -- contracts` is empty).
-The Phase A baseline this morning passed 81/81 on forge **1.5.1** (PROGRESS records 882k for this call). At 03:57 the
-Foundry install in `D:\Tools\foundry` was replaced by **1.8.4** outside this work, and the same code now measures 915k.
-I did not change the contract or the test (out of scope). To confirm on the server: run the test with the Foundry
-version used for the Signet deployment. If 1.8.4's number is right, the worst-case reveal is still under the 1M cap
-but has about 8.5% headroom instead of 10%.
+### Known failure: one gas test under Foundry 1.8.4 (settled: not a contract problem)
+`test_gas_worstCaseReveal_5members_4receipts` measures **915,257 gas** against the test's own 900,000 margin (882k
+under Foundry 1.5.1; Foundry was replaced by 1.8.4 at 03:57 on 6 Dec outside this work). Full note: `docs/gas-6dec.md`.
+- The deployed bytecode (`packages/core/src/artifacts.ts`, 5 Dec) is identical to a fresh 1.8.4 build for all 19
+  units, ignoring the metadata hash. The contracts did not change; the test EVM's gas accounting did.
+- Tachi charges less than Foundry measures: the Run 1 confession (`ed471f55…`, 3 members x 2 receipts) used
+  **555,566 gas** on Tachi Signet (`tachi_evmReceipt`, read-only), while Foundry 1.8.4 gives 633,185 for the same shape
+  as a whole transaction. Foundry's whole-transaction worst case is 950,060, under the 1M cap; scaled by the same ratio
+  the worst case on Tachi would be about 834k (an estimate from one receipt).
+- Decision for the owner, no contract change either way: pin Foundry 1.5.1 for `pnpm test:contracts`, or raise the
+  test margin to 950k with a comment pointing to `docs/gas-6dec.md`.
 
 ### LLM run (local chain, LLM sellers, arm B, seeded, 12 rounds)
 `pnpm experiment -- --llm --arms B --modes seeded --seeds 1 --rounds 12`
@@ -105,7 +113,7 @@ bond loss..."). Pact joins succeeded once the fresh sellers approve the cartel c
 - **Run 2 has no pacts or convictions in its snapshot, so there is no Run 2 pact to verify.**
 - L1 anchoring: the Run 1 snapshot stored L1 txid `accb0948…`. `tachi_txStatus` for `ed471f55…` returned
   `l1_anchored` with `0417e705…` earlier today and `2e877b84…` later today. The settlement txid Tachi reports for
-  a tx changes over time; /verify shows both values and says which is which.
+  a tx changes over time (a fourth value, `7d35a95b…`, at 06:00 IST on 6 Dec); /verify shows both values and says which is which.
 
 ## Merge (for the repo owner)
 
@@ -135,18 +143,26 @@ Use `tachi:llm-run`, which `scripts/server-finish.sh` runs for you.
    ```
    TRYIT_STOP_CMD="pm2 stop <try-it name>" TRYIT_START_CMD="pm2 start <try-it name>"      bash scripts/server-finish.sh --skip-pull --yes
    ```
+   **Run it when the LLM free-tier quotas are fresh.** On the morning of 6 Dec the local sweeps used them up (half the
+   decisions fell back to the script, so a bigger sweep was stopped). Gemini's free-tier daily quota resets at midnight
+   US Pacific (13:30 IST); Groq limits by the minute and by the day. If the server uses the same API keys, run step 3
+   after 13:30 IST. The summary prints `llmDecisions` and `fallbackDecisions`: many fallbacks mean the quota ran out,
+   and since the fallback never confesses, that run cannot show a model confession.
    It registers three fresh LLM sellers (deployer mints them test OMT; relayers pay the rest), plays rounds until a
    model confesses (up to 2 attempts x 10 rounds), waits for the indexer to see the verdict, snapshots, rebuilds,
    restarts, and prints the model, its rationale, the explorer links and the /verify link. Stopping the try-it server
    during the run keeps the two processes from sending with the same relayer key at once. If nobody confessed, it says
    so; nothing is forced. Run it again to retry.
-4. nginx: confirm `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` on the site. The Try It rate
-   limit uses the last X-Forwarded-For entry; without it every visitor shares one bucket.
-5. Confirm pm2 or systemd restarts the site, the indexer and the try-it server on crash and on reboot.
-6. Check `test_gas_worstCaseReveal_5members_4receipts` with the deploy-time Foundry version (see "Known failure").
+4. nginx: compare the site's server block with `deploy/nginx-omerta.conf` (the `X-Forwarded-For` and `X-Real-IP`
+   lines). The Try It rate limit uses the last X-Forwarded-For entry; without it every visitor shares one bucket.
+   `sudo nginx -t && sudo systemctl reload nginx`.
+5. Restarts: if pm2 does not already run the three services, `pm2 start deploy/ecosystem.config.cjs && pm2 save`,
+   then `pm2 startup` once (it prints the command that enables start on reboot).
+6. The gas test: pin Foundry 1.5.1 or raise the margin to 950k (see "Known failure"; no contract change).
 
 ## Not done, and why
 - No Tachi Signet run of the LLM agents and no Run 2 re-snapshot: both send transactions, which this work must not do.
 - No model confession on Tachi Signet yet: on the local chain there are 5 in the sweep and 2 of 2 with `tachi:llm-run`; Signet needs step 3 on the server.
-- The gas test failure above is unresolved: it needs a decision on the Foundry version or the margin, and contracts were out of scope.
+- The gas test still fails under Foundry 1.8.4: the cause is settled (test EVM accounting, not the contracts), but pinning Foundry or raising the margin is the owner's call.
+- A larger LLM sweep (10 seeds x B, C1, C2, plus organic mode) was started and stopped after 2 runs: the free-tier LLM quotas were used up, so further runs would have measured the scripted fallback.
 - The Try It heading says "Tachi Signet" until the first result arrives, because the panel only learns the network from a result. Production is always Tachi, so this only shows in local testing.
