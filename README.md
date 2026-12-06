@@ -10,11 +10,19 @@ Omertà is a leniency program for AI agent cartels, enforced by smart contracts 
 
 Entry for **ETHGlobal Agentic Markets** (3 to 6 Dec 2026). Prize target: **Tachi "Best Agentic App on Bitcoin"**.
 
-**Live site: [omerta-agentic.malaysiawest.cloudapp.azure.com](https://omerta-agentic.malaysiawest.cloudapp.azure.com)** (the console shows the bundled Signet run, including the allowed and rejected purchases).
+**Live site: [omerta-agentic.malaysiawest.cloudapp.azure.com](https://omerta-agentic.malaysiawest.cloudapp.azure.com)** (live Tachi Signet indexer + Try It panel, plus the 5 Dec Run 1 archive).
+
+![Court docket showing live Signet conviction](docs/screenshots/court.png)
+![Try It live on Tachi Signet](docs/screenshots/try-it.png)
 
 **New here? Read [SETUP.md](SETUP.md)**: it takes you from zero to a passing local demo in about 15 minutes.
 
 ### For judges: the whole story in 60 seconds
+
+On Tachi Signet, Run 2 (6 Dec, live market + Try It):
+
+- **Live confession & verdict:** pact `0x0cb64722…e9dd` committed in [565726d6…](https://signet.tachibtcscan.com/tx/0x565726d6937d00f03473944161375b9ea4ec3616eb725a97ec4995403c06cd2e) and revealed in [32fe6353…](https://signet.tachibtcscan.com/tx/0x32fe635302ac717aa2238b8df2af22d3b11747775296c46d9ffbc727b9bcc9e1) — 3 members convicted identically, 900 OMT slashed, payout credited to `0xc1fb64b3…` · [Verify Run 2 pact](https://omerta-agentic.malaysiawest.cloudapp.azure.com/verify?pact=0x0cb64722a01e87627cb6f1a30e21d329bedddf55bd0c481be7bd9c3ab872e9dd).
+- **LLM agents on Signet:** 60+ real model decisions (`gemini-flash-lite-latest`, `openai/gpt-oss-20b`, `openrouter/free`, zero forced confessions; local chain sweep produced 5 LLM confessions).
 
 On Tachi Signet, Run 1 (5 Dec, seeded and scripted):
 
