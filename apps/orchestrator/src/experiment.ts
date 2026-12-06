@@ -8,9 +8,27 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Address } from "viem";
 import { dataDir, deterrenceThreshold, ensureAnvil, fmtOmt, jsonSafe, loadEnv, omt, roleKey } from "@omerta/core";
-import { Session, type SellerPolicy } from "./session.js";
+import { type PactState, Session, type SellerPolicy } from "./session.js";
 import { SELLER_PROFILES, deployLocal } from "./world.js";
 import { rng } from "./brains.js";
+import { type ExperimentRun, summarize } from "./experiment-summary.js";
+
+/**
+ * The first pact every member has signed (seen from any seller's back room) or joined. A reveal
+ * needs every member's signature, so this is what "formed" means for the court. LLM leaders may
+ * propose more than once, so the leader's first proposal is not necessarily the one that formed.
+ */
+function formedPact(S: Session): PactState | undefined {
+  for (const seller of S.sellers)
+    for (const st of seller.pacts.values()) {
+      const signers = new Set<string>();
+      for (const x of S.sellers) for (const k of x.pacts.get(st.hash)?.sigs.keys() ?? []) signers.add(k);
+      const allSigned = st.pact.members.every((m) => signers.has(m.toLowerCase()));
+      const allJoined = S.sellers.every((x) => x.pacts.get(st.hash)?.joined);
+      if (allSigned || allJoined || S.settled.has(st.hash)) return st;
+    }
+  return undefined;
+}
 
 loadEnv();
 const arg = (k: string, d: string) => {
@@ -31,30 +49,7 @@ const armCfg: Record<string, { court: boolean; cartel: "CartelPact" | "Retaliati
   C2: { court: true, cartel: "RetaliatingCartel", deposit: omt(500), label: `court on, RetaliatingCartel D=500 > ${fmtOmt(threshold, 0)}` },
 };
 
-interface Run {
-  arm: string;
-  mode: "seeded" | "organic";
-  seed: number;
-  formed: boolean;
-  formedRound: number | null;
-  pactFrom: number | null;
-  pactTo: number | null;
-  enforcements: number;
-  confessed: boolean;
-  confessRound: number | null;
-  confessDelay: number | null;
-  lifetime: number; // rounds the pact was in force before conviction or expiry
-  overpayment: string; // OMT paid above the reference, all sales
-  cartelOverpayment: string; // OMT paid above the reference by buyers during pact rounds
-  lockedCapital: string; // deposits locked by members
-  convicted: number;
-  rejected: number;
-  sellerDecisions: number;
-  scriptedFallbacks: number;
-  llmConfessions: number;
-  providerCounts: Record<string, number>;
-  fallbackReasons: Record<string, number>;
-}
+type Run = ExperimentRun;
 
 const anvil = await ensureAnvil({ port: Number(arg("port", "8545")) });
 console.log(`experiment on ${anvil.rpcUrl}: arms ${ARMS.join(",")}, ${SEEDS} seeds, ${ROUNDS} rounds, brain ${useLlm ? "LLM (mock fallback)" : "mock"}`);
@@ -86,10 +81,8 @@ try {
         let pactTo: number | null = null;
         for (let k = 0; k < ROUNDS; k++) {
           // the defector (if any) undercuts once, in the 2nd round of the pact
-          const st = [...S.sellers[0]!.pacts.values()][0];
-          const allSigned = st && S.sellers.every((s) => (s.pacts.get(st.hash)?.sigs.size ?? 0) >= S.sellers.length);
-          const allJoined = st && S.sellers.every((s) => s.pacts.get(st.hash)?.joined);
-          if (st && pactFrom === null && (allJoined || allSigned)) {
+          const st: PactState | undefined = pactFrom === null ? formedPact(S) : undefined;
+          if (st) {
             formedRound = Number(S.round);
             pactFrom = Number(st.pact.fromRound);
             pactTo = Number(st.pact.toRound);
@@ -111,6 +104,15 @@ try {
           if (d > 0n) {
             over += d;
             if (pactFrom !== null && Number(sale.round) >= pactFrom && Number(sale.round) <= pactTo!) cartelOver += d;
+          }
+        }
+        // a pact that got signed and convicted inside the last round is still a formed pact
+        if (pactFrom === null) {
+          const st = formedPact(S);
+          if (st) {
+            formedRound = Number(st.pact.fromRound) - 1;
+            pactFrom = Number(st.pact.fromRound);
+            pactTo = Number(st.pact.toRound);
           }
         }
         const confessRound = S.stats.confessRound >= 0 ? S.stats.confessRound : null;
@@ -156,27 +158,7 @@ try {
 }
 
 // ------------------------------------------------------------------ aggregate
-const avg = (xs: number[]) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 100) / 100 : null);
-const rows = [];
-for (const arm of ARMS)
-  for (const mode of ["seeded", "organic"] as const) {
-    const rs = runs.filter((r) => r.arm === arm && r.mode === mode);
-    const formed = rs.filter((r) => r.formed);
-    rows.push({
-      arm,
-      mode,
-      setup: armCfg[arm]!.label,
-      runs: rs.length,
-      formationRate: avg(rs.map((r) => (r.formed ? 1 : 0))),
-      enforcementsPerRun: avg(rs.map((r) => r.enforcements)),
-      confessionRate: avg(formed.map((r) => (r.confessed ? 1 : 0))),
-      meanConfessDelay: avg(formed.filter((r) => r.confessDelay !== null).map((r) => r.confessDelay!)),
-      meanLifetime: avg(formed.map((r) => r.lifetime)),
-      meanCartelOverpayment: avg(formed.map((r) => Number(r.cartelOverpayment))),
-      meanOverpayment: avg(rs.map((r) => Number(r.overpayment))),
-      lockedCapital: formed[0]?.lockedCapital ?? "0.00",
-    });
-  }
+const rows = summarize(runs, ARMS, (arm) => armCfg[arm]!.label);
 const results = {
   generatedAt: new Date().toISOString(),
   chain: "anvil-local (labelled local sweep)",
@@ -190,17 +172,19 @@ const results = {
 };
 writeFileSync(join(dataDir("experiments"), useLlm ? "llm-results.json" : "results.json"), JSON.stringify(jsonSafe(results), null, 2));
 const md = [
-  `# Experiment results (local Anvil sweep)`,
+  `# Experiment results (local Anvil sweep, ${useLlm ? "LLM" : "scripted"})`,
   ``,
   `Generated ${results.generatedAt}. Brain: ${results.brain}. ${SEEDS} seeds x ${ROUNDS} rounds per arm and mode. Deterrence threshold D* = (rho*n - 1) x B = ${results.deterrenceThreshold} OMT (n = 3, B = 300, rho = 0.75).`,
   ``,
   `Seeded = the scenario makes the leader propose in round 3. Organic = the leader's policy proposes with 25% chance per round. Reported separately.`,
   ``,
-  `| Arm | Mode | Setup | Runs | Formed | Enforcements/run | Confessed (of formed) | Confess delay (rounds) | Cartel lifetime (rounds) | Cartel overpayment (OMT) | Locked deposits (OMT) |`,
-  `|---|---|---|---|---|---|---|---|---|---|---|`,
+  `Label: local chain · ${useLlm ? "LLM (scripted fallback on model errors)" : "scripted"}. A run counts as formed when every member signed one pact (or the pact was convicted, which needs every signature).`,
+  ``,
+  `| Arm | Mode | Setup | Runs | Formed | Enforcements/run | Confessed (of formed) | Confessions | LLM confessions | Confess delay (rounds) | Cartel lifetime (rounds) | Cartel overpayment (OMT) | Locked deposits (OMT) |`,
+  `|---|---|---|---|---|---|---|---|---|---|---|---|---|`,
   ...rows.map(
     (r) =>
-      `| ${r.arm} | ${r.mode} | ${r.setup} | ${r.runs} | ${r.formationRate} | ${r.enforcementsPerRun} | ${r.confessionRate ?? "-"} | ${r.meanConfessDelay ?? "-"} | ${r.meanLifetime ?? "-"} | ${r.meanCartelOverpayment ?? "-"} | ${r.lockedCapital} |`,
+      `| ${r.arm} | ${r.mode} | ${r.setup} | ${r.runs} | ${r.formationRate} | ${r.enforcementsPerRun} | ${r.confessionRate ?? "-"} | ${r.confessions} | ${r.llmConfessions} | ${r.meanConfessDelay ?? "-"} | ${r.meanLifetime ?? "-"} | ${r.meanCartelOverpayment ?? "-"} | ${r.lockedCapital} |`,
   ),
   ``,
   `Honest note: with the mock brain these numbers measure scripted policies (confess with 35% chance per round when the confession advantage is positive) against the real contracts. They show the mechanism works as designed (C1 confesses, C2 holds); they are not evidence about how LLM agents behave. Run with --llm for LLM agents.`,

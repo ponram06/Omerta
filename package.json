@@ -25,7 +25,8 @@
     "dashboard": "pnpm --filter @omerta/dashboard dev",
     "dashboard:build": "pnpm --filter @omerta/dashboard build",
     "zip": "tsx scripts/zip.ts",
-    "snapshot": "tsx scripts/snapshot.ts"
+    "snapshot": "tsx scripts/snapshot.ts",
+    "reaggregate": "tsx scripts/reaggregate-experiments.ts"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

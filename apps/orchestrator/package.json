@@ -8,6 +8,7 @@
     "demo": "tsx src/demo.ts",
     "experiment": "tsx src/experiment.ts",
     "typecheck": "tsc -p .",
+    "test": "node --import tsx --test src/**/*.test.ts",
     "tachi:simulate": "tsx src/tachi-simulate-deploy.ts",
     "keys": "tsx src/keys.ts",
     "tachi:check": "tsx src/tachi-check.ts",

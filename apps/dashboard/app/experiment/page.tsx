@@ -20,6 +20,7 @@ export default function Experiment() {
   const rows: Any[] = (exp?.rows ?? []).filter((r: Any) => r.mode === mode);
   const runs: Any[] = (exp?.runs ?? []).filter((r: Any) => r.mode === mode);
   const llmRuns: Any[] = (llm?.runs ?? []).filter((r: Any) => r.mode === mode);
+  const llmRows: Any[] = (llm?.rows ?? []).filter((r: Any) => r.mode === mode);
 
   const llmTot = ((llm?.runs ?? []) as Any[]).reduce((a, r) => a + Number(r.sellerDecisions ?? 0), 0);
   const llmFb = ((llm?.runs ?? []) as Any[]).reduce((a, r) => a + Number(r.scriptedFallbacks ?? 0), 0);
@@ -117,6 +118,38 @@ export default function Experiment() {
 
       <section className="sec-tight">
         <h2 className="h2s">Real-model sweep · {mode} (local chain · LLM)</h2>
+        {llmRows.length ? (
+          <table className="tbl">
+            <thead>
+              <tr>
+                <th>Arm</th>
+                <th>Setup</th>
+                <th>Runs</th>
+                <th>Formed</th>
+                <th>Confessed (of formed)</th>
+                <th>Confessions</th>
+                <th>LLM confessions</th>
+                <th>Overpayment (OMT, mean)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {llmRows.map((r: Any) => (
+                <tr key={`sum-${r.arm}`}>
+                  <td className="mono">
+                    <b>{r.arm}</b>
+                  </td>
+                  <td>{r.setup}</td>
+                  <td className="mono">{r.runs}</td>
+                  <td className="mono">{r.formationRate == null ? "–" : `${Math.round(Number(r.formationRate) * 100)}%`}</td>
+                  <td className="mono">{r.confessionRate == null ? "–" : `${Math.round(Number(r.confessionRate) * 100)}%`}</td>
+                  <td className="mono">{r.confessions ?? "–"}</td>
+                  <td className="mono">{r.llmConfessions ?? "–"}</td>
+                  <td className="mono">{r.meanOverpayment ?? "–"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : null}
         {llmRuns.length ? (
           <table className="tbl">
             <thead>
@@ -124,7 +157,7 @@ export default function Experiment() {
                 <th>Arm</th>
                 <th>Label</th>
                 <th>Seed</th>
-                <th>Signed / Confessed</th>
+                <th>Pact outcome</th>
                 <th>Convicted</th>
                 <th>LLM Confessions</th>
                 <th>Scripted Fallbacks</th>
@@ -147,7 +180,7 @@ export default function Experiment() {
                         {r.llmConfessions > 0 ? "LLM confessed" : "Fallback confessed"} (r{r.confessRound})
                       </span>
                     ) : r.formed ? (
-                      <span className="pill">formed (r{r.formedRound})</span>
+                      <span className="pill">{r.formedInferred || r.formedRound == null ? "formed" : `formed (r${r.formedRound})`}</span>
                     ) : (
                       <span className="pill">no confession</span>
                     )}
@@ -157,7 +190,7 @@ export default function Experiment() {
                   <td className="mono">
                     {r.scriptedFallbacks}/{r.sellerDecisions}
                   </td>
-                  <td className="mono">{r.totalOverpayment}</td>
+                  <td className="mono">{r.overpayment ?? r.totalOverpayment ?? "–"}</td>
                 </tr>
               ))}
             </tbody>
@@ -191,7 +224,7 @@ export default function Experiment() {
                   <b>{r.arm}</b>
                 </td>
                 <td className="mono">{r.seed}</td>
-                <td className="mono">{r.formed ? `yes (r${r.formedRound})` : "no"}</td>
+                <td className="mono">{r.formed ? (r.formedRound != null ? `yes (r${r.formedRound})` : "yes") : "no"}</td>
                 <td className="mono">{r.pactFrom != null ? `${r.pactFrom}–${r.pactTo}` : "-"}</td>
                 <td className="mono">{r.enforcements}</td>
                 <td>{r.confessed ? <span className="pill pill-ok">r{r.confessRound}</span> : <span className="pill">no</span>}</td>
