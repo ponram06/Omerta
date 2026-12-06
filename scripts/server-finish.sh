@@ -18,7 +18,8 @@
 #   RESTART_CMD      how to restart the site, the indexer and the try-it server
 #                    (default: "pm2 restart all" if pm2 is installed; otherwise you are asked to do it)
 #   TRYIT_STOP_CMD / TRYIT_START_CMD
-#                    optional: stop the try-it server during the LLM run (both use the relayer keys)
+#                    stop/start the try-it server around the LLM run (both send with the relayer keys).
+#                    Default with pm2: the pm2 process whose name or command mentions try-it.
 #   SITE_URL         default https://omerta-agentic.malaysiawest.cloudapp.azure.com
 set -euo pipefail
 
@@ -87,6 +88,10 @@ RUN=data/tachi/llm-run.json
 if [ "$YES" = 0 ]; then
   echo "skipped (no --yes): this step sends transactions. Re-run with --yes when the relayers are funded."
 else
+  if [ -z "${TRYIT_STOP_CMD:-}" ] && command -v pm2 >/dev/null 2>&1; then
+    tryit="$(pm2 jlist 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const p=JSON.parse(s).find(x=>/try-?it/i.test(x.name+" "+[].concat((x.pm2_env&&(x.pm2_env.args||x.pm2_env.pm_exec_path))||[]).join(" ")));if(p)console.log(p.name)}catch{}})')"
+    if [ -n "$tryit" ]; then TRYIT_STOP_CMD="pm2 stop $tryit"; TRYIT_START_CMD="pm2 start $tryit"; echo "try-it runs in pm2 as $tryit: pausing it during the run"; fi
+  fi
   [ -n "${TRYIT_STOP_CMD:-}" ] && run "$TRYIT_STOP_CMD"
   n=1
   while [ "$n" -le "$ATTEMPTS" ]; do
