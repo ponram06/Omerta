@@ -57,27 +57,27 @@ export function Loader() {
     };
   }, [phase]);
 
-  // pages without a 3D stage don't wait for one; never wait more than 4.5 s for anything
+  // pages without a 3D stage don't wait for one; cap total loader wait at ~1.5 s
   useEffect(() => {
     if (path !== "/" && path !== "/dashboard") mark("stage");
-    const t = setTimeout(() => (["chain", "evidence", "court", "stage"] as Milestone[]).forEach(mark), 4500);
+    const t = setTimeout(() => (["chain", "evidence", "court", "stage"] as Milestone[]).forEach(mark), 1500);
     return () => clearTimeout(t);
   }, [path, mark]);
 
   // lift one line at a time, in order, when its milestone is done
   useEffect(() => {
     if (phase !== "reading") return;
-    const gap = reduce ? 80 : 440;
+    const gap = reduce ? 40 : 160;
     const t = setInterval(() => {
       setLifted((n) => {
         if (n >= LINES.length) return n;
         const line = LINES[n]!;
         const now = Date.now();
-        if (!done[line.m] || now - lastLift.current < gap || now - started.current < (reduce ? 0 : 500)) return n;
+        if (!done[line.m] || now - lastLift.current < gap || now - started.current < (reduce ? 0 : 120)) return n;
         lastLift.current = now;
         return n + 1;
       });
-    }, 60);
+    }, 40);
     return () => clearInterval(t);
   }, [done, phase, reduce]);
 
@@ -95,14 +95,14 @@ export function Loader() {
   // fully declassified: resolve the wordmark letter by letter, stamp, open
   useEffect(() => {
     if (lifted < LINES.length || phase !== "reading") return;
-    const wait = setTimeout(() => setPhase("resolving"), reduce ? 50 : 450);
+    const wait = setTimeout(() => setPhase("resolving"), reduce ? 30 : 120);
     return () => clearTimeout(wait);
   }, [lifted, phase, reduce]);
 
   useEffect(() => {
     if (phase !== "resolving") return;
     const t0 = Date.now();
-    const dur = reduce ? 100 : 900;
+    const dur = reduce ? 60 : 280;
     const t = setInterval(() => {
       const k = (Date.now() - t0) / dur;
       let s = "";
@@ -113,17 +113,17 @@ export function Loader() {
         setWord(WORD);
         setPhase("stamped");
       }
-    }, 40);
+    }, 30);
     return () => clearInterval(t);
   }, [phase, reduce]);
 
   useEffect(() => {
     if (phase === "stamped") {
-      const t = setTimeout(() => setPhase("exit"), reduce ? 100 : 700);
+      const t = setTimeout(() => setPhase("exit"), reduce ? 60 : 220);
       return () => clearTimeout(t);
     }
     if (phase === "exit") {
-      const t = setTimeout(() => setPhase("gone"), reduce ? 100 : 1000);
+      const t = setTimeout(() => setPhase("gone"), reduce ? 60 : 320);
       return () => clearTimeout(t);
     }
   }, [phase, reduce]);
