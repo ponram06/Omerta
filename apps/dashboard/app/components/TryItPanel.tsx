@@ -154,7 +154,7 @@ export function TryItPanel() {
               {latestVerdict.payout ? ` · payout ${short(latestVerdict.payout)}` : ""}
             </div>
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-              <a href={`https://signet.tachibtcscan.com/tx/${latestVerdict.txHash}`} target="_blank" rel="noreferrer">
+              <a href={`https://signet.tachibtcscan.com/tx/${latestVerdict.txHash.replace(/^0x/, "")}`} target="_blank" rel="noreferrer">
                 View verdict tx ↗
               </a>
               <Link href={`/verify?pact=${latestVerdict.pactHash}`} className="btn btn-ghost" style={{ padding: "4px 10px", fontSize: 12 }}>
@@ -210,7 +210,7 @@ export function TryItPanel() {
               {res.txHash && res.network !== "local" && (
                 <div>
                   Tachi tx:{" "}
-                  <a href={res.explorerUrl ?? `https://signet.tachibtcscan.com/tx/${res.txHash}`} target="_blank" rel="noreferrer">
+                  <a href={res.explorerUrl ?? `https://signet.tachibtcscan.com/tx/${String(res.txHash).replace(/^0x/, "")}`} target="_blank" rel="noreferrer">
                     {short(res.txHash)}
                   </a>
                   {res.blockNumber ? ` (block ${res.blockNumber})` : ""}
