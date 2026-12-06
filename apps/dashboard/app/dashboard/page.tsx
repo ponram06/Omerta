@@ -2,6 +2,7 @@
 // Console: transaction journal | 3D stage with replay | economics rail, then the evidence tabs.
 import { useEffect, useMemo, useState } from "react";
 import { Bars, LineChart, SERIES } from "../Charts";
+import { LiveStamp } from "../components/LiveStamp";
 import { StageView } from "../components/StageView";
 import { Footer } from "../components/Nav";
 import { TryItPanel } from "../components/TryItPanel";
@@ -95,6 +96,9 @@ export default function Console() {
 
   return (
     <div className="page console">
+      <div className="console-live">
+        <LiveStamp />
+      </div>
       <div className="console-grid">
         {/* journal */}
         <section className="panel journal">

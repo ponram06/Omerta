@@ -1,7 +1,8 @@
 "use client";
 // Court docket: every pact the court has seen, its members, the verdict, the payout and refunds.
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { LiveStamp } from "../components/LiveStamp";
 import { Footer } from "../components/Nav";
 import { type Any, type Ev, nameBook, num, omt, short } from "../lib";
 import { useOmerta } from "../providers";
@@ -77,24 +78,31 @@ export default function Court() {
   const run1Docket = useMemo(() => cases(run1Evs), [run1Evs]);
   const [liveAnchors, setLiveAnchors] = useState<Record<string, { stage?: string; l1Txid?: string }>>({});
 
-  useEffect(() => {
-    if (d?.network !== "tachi") return;
-    const pending = docket
+  // Re-check unanchored verdict/payout/refund txs every 15 s (at most 6 per pass, cached 10 s
+  // server-side). The indexer does the same; this only makes a fresh anchor show up sooner.
+  const anchorsRef = useRef(liveAnchors);
+  anchorsRef.current = liveAnchors;
+  const pendingKey = useMemo(() => {
+    if (d?.network !== "tachi") return "";
+    return docket
       .flatMap((c) => [c.verdict, c.payout, ...c.refunds].filter((e): e is Ev => Boolean(e)))
       .map((e) => e.txHash)
-      .filter((tx) => {
-        const a = liveAnchors[tx] ?? d?.anchors?.[tx];
-        return !a?.l1Txid;
-      });
-    if (!pending.length) return;
+      .filter((tx) => !d?.anchors?.[tx]?.l1Txid)
+      .join(",");
+  }, [d?.network, d?.anchors, docket]);
+
+  useEffect(() => {
+    if (!pendingKey) return;
     let stop = false;
     const check = async () => {
-      for (const tx of pending.slice(0, 6)) {
+      if (typeof document !== "undefined" && document.hidden) return;
+      const todo = pendingKey.split(",").filter((tx) => !anchorsRef.current[tx]?.l1Txid && anchorsRef.current[tx]?.stage !== "failed");
+      for (const tx of todo.slice(0, 6)) {
         try {
           const r = await fetch(`/api/try-it?tx=${encodeURIComponent(tx)}`);
           if (!r.ok) continue;
           const p = (await r.json()) as { stage?: string; l1Txid?: string | null };
-          if (!stop && (p.l1Txid || p.stage)) {
+          if (!stop && (p.l1Txid || (p.stage && p.stage !== "unknown"))) {
             setLiveAnchors((cur) => ({ ...cur, [tx]: { stage: p.stage, l1Txid: p.l1Txid ?? undefined } }));
           }
         } catch {
@@ -108,7 +116,7 @@ export default function Court() {
       stop = true;
       clearInterval(id);
     };
-  }, [d?.network, d?.anchors, docket, liveAnchors]);
+  }, [pendingKey]);
 
   function anchor(e: Ev, anchorsMap?: Any) {
     if (d?.network !== "tachi" && !anchorsMap) return null;
@@ -133,6 +141,7 @@ export default function Court() {
         <div className="eyebrow mono">
           <i className="dot" /> COURT DOCKET
         </div>
+        <LiveStamp />
         <h1>Every pact the court has judged.</h1>
         <p className="lead">A signed pact plus on-chain sale receipts is evidence. Each case below is reconstructed from chain events alone: nothing here names the reporter, because nothing on-chain does.</p>
         <div className="doc-stats">

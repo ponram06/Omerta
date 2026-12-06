@@ -55,33 +55,44 @@ function checkLimits(
   };
 }
 
+// tachi_txStatus answers are cached per tx for 10 s so pages polling the same tx stay well inside
+// Tachi's ~60 reads/min.
+const statusCache = new Map<string, { at: number; body: Record<string, unknown> }>();
+
+/** Settlement status of one Tachi tx, from tachi_txStatus?hash=<64 hex> (the only accepted form). */
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const tx = url.searchParams.get("tx")?.trim();
   if (!tx || !/^(0x)?[0-9a-fA-F]{64}$/.test(tx)) {
     return NextResponse.json({ ok: false, error: "Invalid tx hash" }, { status: 400 });
   }
-  const clean = tx.replace(/^0x/, "");
+  const clean = tx.replace(/^0x/, "").toLowerCase();
+  const hit = statusCache.get(clean);
+  if (hit && Date.now() - hit.at < 10_000) return NextResponse.json(hit.body);
   try {
-    const r = await fetch(`${TACHI_RPC.replace(/\/$/, "")}/tachi_txStatus?txHash=${clean}`, {
+    const r = await fetch(`${TACHI_RPC.replace(/\/$/, "")}/tachi_txStatus?hash=${clean}`, {
       cache: "no-store",
       signal: AbortSignal.timeout(4000),
     });
-    if (!r.ok) return NextResponse.json({ ok: true, status: "pending" });
-    const data = (await r.json()) as { result?: { status?: string; stage?: string; l1_txid?: string; l1Txid?: string; block_height?: number } };
-    const info = data.result ?? (data as unknown as { status?: string; stage?: string; l1_txid?: string; l1Txid?: string; block_height?: number });
-    const l1Txid = info.l1_txid ?? info.l1Txid ?? null;
-    const stage = info.stage ?? info.status ?? "pending";
-    const confirmed = Boolean(info.block_height) || stage === "confirmed" || stage === "settled" || Boolean(l1Txid);
-    return NextResponse.json({
+    if (!r.ok) return NextResponse.json({ ok: true, status: "pending", stage: "unknown" });
+    const s = (await r.json()) as { tx_hash?: string; finality?: string; code?: number; l1_settlement_txid?: string; block_height?: number };
+    if (s.tx_hash?.toLowerCase() !== clean) return NextResponse.json({ ok: true, status: "pending", stage: "unknown" });
+    const stage = s.finality ?? "unknown";
+    const l1Txid = stage === "l1_anchored" && s.code === 0 && /^[0-9a-f]{64}$/i.test(s.l1_settlement_txid ?? "") ? s.l1_settlement_txid! : null;
+    const confirmed = Boolean(l1Txid) || stage === "committed" || stage === "epoch_closed" || Boolean(s.block_height);
+    const body = {
       ok: true,
-      status: confirmed ? "confirmed" : "pending",
+      status: stage === "failed" ? "failed" : confirmed ? "confirmed" : "pending",
       stage,
+      blockNumber: s.block_height ?? null,
       l1Txid,
       mempoolUrl: l1Txid ? `https://mempool.space/signet/tx/${l1Txid}` : null,
-    });
+    };
+    statusCache.set(clean, { at: Date.now(), body });
+    if (statusCache.size > 500) statusCache.delete(statusCache.keys().next().value!);
+    return NextResponse.json(body);
   } catch {
-    return NextResponse.json({ ok: true, status: "pending" });
+    return NextResponse.json({ ok: true, status: "pending", stage: "unknown" });
   }
 }
 

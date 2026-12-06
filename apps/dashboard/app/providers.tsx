@@ -11,6 +11,8 @@ const INDEXER_ENV = process.env.NEXT_PUBLIC_INDEXER_URL;
 const indexerUrl = () =>
   INDEXER_ENV ?? (typeof window !== "undefined" && ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname) ? "http://127.0.0.1:4400" : null);
 
+export const POLL_MS = 12_000;
+
 export type Source = "connecting" | "indexer" | "files" | "bundled" | "offline";
 export type Milestone = "chain" | "evidence" | "court" | "stage";
 
@@ -21,6 +23,8 @@ type Ctx = {
   run1Evs: Ev[];
   src: Source;
   live: boolean;
+  /** when the page last received data (ms), for the "updated Ns ago" indicator */
+  fetchedAt: number | null;
   done: Record<Milestone, boolean>;
   mark: (m: Milestone) => void;
 };
@@ -41,6 +45,7 @@ export function Providers({ children }: { children: ReactNode }) {
   const [d, setD] = useState<Any | null>(null);
   const [run1, setRun1] = useState<Any | null>(null);
   const [src, setSrc] = useState<Source>("connecting");
+  const [fetchedAt, setFetchedAt] = useState<number | null>(null);
   const [done, setDone] = useState<Record<Milestone, boolean>>({ chain: false, evidence: false, court: false, stage: false });
   const mark = useCallback((m: Milestone) => setDone((x) => (x[m] ? x : { ...x, [m]: true })), []);
 
@@ -71,24 +76,45 @@ export function Providers({ children }: { children: ReactNode }) {
         }
       }
       if (stop) return;
-      if (data) setD(data);
+      if (data) {
+        setD(data);
+        setFetchedAt(Date.now());
+      }
       setSrc(s);
       mark("chain");
       if (data?.events) mark("evidence");
       mark("court");
-      timer = setTimeout(load, s === "indexer" ? 3000 : 15000);
+      schedule();
     };
+    // Every page (court and console included) re-reads every 12 s, so new convictions and payouts
+    // appear without a reload. Reads go to the indexer, which polls Tachi on its own schedule
+    // (Tachi allows ~60 reads/min); a hidden tab stops polling and refreshes when shown again.
+    const schedule = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (typeof document !== "undefined" && document.hidden) schedule();
+        else void load();
+      }, POLL_MS);
+    };
+    const onShow = () => {
+      if (!document.hidden) {
+        clearTimeout(timer);
+        void load();
+      }
+    };
+    document.addEventListener("visibilitychange", onShow);
     void load();
     return () => {
       stop = true;
       clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onShow);
     };
   }, [mark]);
 
   const evs = useMemo(() => events(d), [d]);
   const run1Evs = useMemo(() => events(run1), [run1]);
   const live = src === "indexer" && d?.chainUp !== false;
-  const value = useMemo(() => ({ d, evs, run1, run1Evs, src, live, done, mark }), [d, evs, run1, run1Evs, src, live, done, mark]);
+  const value = useMemo(() => ({ d, evs, run1, run1Evs, src, live, fetchedAt, done, mark }), [d, evs, run1, run1Evs, src, live, fetchedAt, done, mark]);
   return <OmertaCtx.Provider value={value}>{children}</OmertaCtx.Provider>;
 }
 
