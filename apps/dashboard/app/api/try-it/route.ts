@@ -161,6 +161,9 @@ export async function POST(req: Request) {
     const data = (await r.json()) as {
       ok?: boolean;
       txHash?: string;
+      pactHash?: string;
+      payout?: string;
+      membersCount?: number;
       error?: string;
       note?: string;
       blockNumber?: number;
@@ -194,6 +197,9 @@ export async function POST(req: Request) {
       status: local || data.blockNumber ? "confirmed" : "pending",
       action,
       txHash: clean,
+      pactHash: data.pactHash ?? null,
+      payout: data.payout ?? null,
+      membersCount: data.membersCount ?? null,
       blockNumber: data.blockNumber ?? null,
       explorerUrl: local ? null : `https://signet.tachibtcscan.com/tx/${clean}`,
       l1Txid: data.l1Txid ?? null,

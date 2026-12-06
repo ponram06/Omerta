@@ -1,6 +1,16 @@
 "use client";
-import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
 import { short } from "../lib";
+import { useOmerta } from "../providers";
+
+const CONFESS_STEPS = [
+  "Committing hash via Relayer 1… (~5 s)",
+  "Waiting for commit block window… (~6 s)",
+  "Revealing pact + receipts via Relayer 2… (~8 s)",
+  "3 sellers convicted identically · Payout sent to fresh address…",
+  "Anchoring verdict on Bitcoin L1…",
+];
 
 type TryResult = {
   ok: boolean;
@@ -10,6 +20,9 @@ type TryResult = {
   stage?: string;
   action?: string;
   txHash?: string | null;
+  pactHash?: string | null;
+  payout?: string | null;
+  membersCount?: number | null;
   blockNumber?: number | null;
   explorerUrl?: string | null;
   l1Txid?: string | null;
@@ -24,13 +37,21 @@ type TryResult = {
 };
 
 export function TryItPanel() {
+  const { evs, run1Evs } = useOmerta();
   const [busy, setBusy] = useState<"buy" | "confess" | null>(null);
+  const [stepIdx, setStepIdx] = useState(0);
   const [res, setRes] = useState<TryResult | null>(null);
   const [noCartelsLeft, setNoCartelsLeft] = useState(false);
   const [local, setLocal] = useState(false);
   const [paused, setPaused] = useState(false);
 
-  // learn the network and the trigger's state on load, not only after the first click
+  const latestVerdict = useMemo(() => {
+    const v = [...evs].reverse().find((e) => e.event === "PactConvicted") ?? [...run1Evs].reverse().find((e) => e.event === "PactConvicted");
+    if (!v) return null;
+    const p = ([...evs, ...run1Evs]).find((e) => e.event === "PayoutCredited" && e.blockNumber >= v.blockNumber);
+    return { pactHash: String(v.args.pactHash ?? ""), txHash: v.txHash, members: String(v.args.members ?? 3), payout: p ? String(p.args.payout ?? "") : null };
+  }, [evs, run1Evs]);
+
   useEffect(() => {
     fetch("/api/try-it?health=1")
       .then((r) => r.json())
@@ -42,6 +63,15 @@ export function TryItPanel() {
       })
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (busy !== "confess") {
+      setStepIdx(0);
+      return;
+    }
+    const t = setInterval(() => setStepIdx((i) => Math.min(i + 1, CONFESS_STEPS.length - 1)), 4200);
+    return () => clearInterval(t);
+  }, [busy]);
 
   useEffect(() => {
     if (!res?.ok || !res.txHash || res.network === "local" || res.l1Txid || res.status === "failed") return;
@@ -83,36 +113,74 @@ export function TryItPanel() {
   }
 
   return (
-    <section className="panel" style={{ margin: "24px 0" }}>
+    <section id="try-it" className="panel" style={{ margin: "24px 0" }}>
       <div className="panel-head">
         <h2>{local ? "Try it on the local chain (Anvil, not Signet)" : "Try it live on Tachi Signet (no wallet required)"}</h2>
         <span className="mono tiny">
           {res?.visitorRemaining !== undefined
-            ? `${res.visitorRemaining}/3 visitor · ${res.dailyRemaining}/25 daily`
-            : "Rate-limited: 3/10m per visitor · 25/day cap"}
+            ? `${res.visitorRemaining} remaining (visitor) · ${res.dailyRemaining} remaining today`
+            : "Buy: 3/10m · Confess: 1/10m (8/day)"}
         </span>
       </div>
       <div style={{ padding: 18, display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
-        <button type="button" className="btn btn-primary" disabled={busy !== null} onClick={() => run("buy")}>
-          {busy === "buy" ? (local ? "Submitting local tx…" : "Submitting Signet tx…") : "Buy a signal (via Treasury)"}
+        <button type="button" className="btn btn-primary" disabled={busy !== null || paused} onClick={() => run("buy")}>
+          {paused ? "Buy paused (low sats)" : busy === "buy" ? (local ? "Submitting local tx (~5 s)…" : "Submitting Signet tx (~5–10 s)…") : "Buy a signal (via Treasury)"}
         </button>
-        <button type="button" className="btn btn-acid" disabled={busy !== null || noCartelsLeft} onClick={() => run("confess")}>
-          {noCartelsLeft ? "No cartels left" : busy === "confess" ? "Submitting confession…" : "Turn in the cartel (Confess)"}
+        <button type="button" className="btn btn-acid" disabled={busy !== null || noCartelsLeft || paused} onClick={() => run("confess")}>
+          {noCartelsLeft ? "No cartels left" : paused ? "Confess paused (low sats)" : busy === "confess" ? CONFESS_STEPS[stepIdx] : "Turn in the cartel (Confess)"}
         </button>
-        <span className="small muted">Relayers pay gas via ERC-2771 forwarder. Every click submits a new {local ? "local-chain" : "Signet"} tx.</span>
+        <span className="small muted">Relayers pay gas via ERC-2771 forwarder. Expected wait: ~5–10 s (buy), ~15–25 s (confess).</span>
       </div>
-      {paused && !res && (
-        <p className="small" style={{ margin: "12px 0 0", color: "var(--ink-2)" }}>
-          Live actions are paused right now: the relayers that pay gas are low on sats. The recorded runs on this page are unaffected.
-        </p>
+
+      {busy === "confess" && (
+        <div style={{ padding: "0 18px 14px", fontSize: 12 }} className="mono">
+          {CONFESS_STEPS.map((label, i) => (
+            <span key={label} className={`pill ${i < stepIdx ? "pill-ok" : ""}`} style={{ marginRight: 6, marginBottom: 4, opacity: i > stepIdx ? 0.45 : 1 }}>
+              {i < stepIdx ? "✓ " : i === stepIdx ? "→ " : ""}
+              {label}
+            </span>
+          ))}
+        </div>
+      )}
+
+      {(paused || noCartelsLeft) && !res && latestVerdict && (
+        <div style={{ padding: "0 18px 18px", fontSize: 13 }} className="mono">
+          <div style={{ padding: 12, border: "1px solid var(--line)", background: "rgba(255,255,255,0.55)", display: "grid", gap: 6 }}>
+            <div>
+              <span className="pill">{paused ? "PAUSED (LOW RELAYER SATS)" : "NO CARTELS LEFT"}</span> Latest verified Signet conviction:
+            </div>
+            <div>
+              Pact {short(latestVerdict.pactHash)} · {latestVerdict.members} members convicted identically
+              {latestVerdict.payout ? ` · payout ${short(latestVerdict.payout)}` : ""}
+            </div>
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+              <a href={`https://signet.tachibtcscan.com/tx/${latestVerdict.txHash}`} target="_blank" rel="noreferrer">
+                View verdict tx ↗
+              </a>
+              <Link href={`/verify?pact=${latestVerdict.pactHash}`} className="btn btn-ghost" style={{ padding: "4px 10px", fontSize: 12 }}>
+                Verify this verdict →
+              </Link>
+            </div>
+          </div>
+        </div>
       )}
 
       {res && (
         <div style={{ padding: "0 18px 18px", fontSize: 13 }} className="mono">
           {!res.ok ? (
-            <div className="pill pill-bad" style={{ whiteSpace: "normal", overflowWrap: "anywhere", height: "auto", lineHeight: 1.5 }}>{res.error ?? "Live actions unavailable"}</div>
+            <div style={{ display: "grid", gap: 8 }}>
+              <div className="pill pill-bad" style={{ whiteSpace: "normal", overflowWrap: "anywhere", height: "auto", lineHeight: 1.5 }}>
+                {res.error ?? "Live actions unavailable"}
+              </div>
+              {latestVerdict && (paused || noCartelsLeft) && (
+                <div>
+                  Latest Signet verdict:{" "}
+                  <Link href={`/verify?pact=${latestVerdict.pactHash}`}>Verify {short(latestVerdict.pactHash)} →</Link>
+                </div>
+              )}
+            </div>
           ) : (
-            <div style={{ display: "grid", gap: 6 }}>
+            <div style={{ display: "grid", gap: 8 }}>
               <div>
                 <span className={`pill ${res.status === "confirmed" ? "pill-ok" : ""}`}>
                   {res.network === "local"
@@ -123,6 +191,21 @@ export function TryItPanel() {
                 </span>{" "}
                 {res.note}
               </div>
+              {res.action === "confess" && (
+                <div style={{ padding: 12, border: "1px solid var(--ink)", background: "rgba(200,255,0,0.12)", display: "grid", gap: 6 }}>
+                  <div>
+                    <b>{res.membersCount ?? 3} members convicted identically</b> (confessor included; public bond slash + delist)
+                  </div>
+                  {res.payout && <div>Fresh payout address (unlinked): {res.payout}</div>}
+                  {res.pactHash && (
+                    <div>
+                      <Link href={`/verify?pact=${res.pactHash}`} className="btn btn-primary" style={{ padding: "6px 12px", fontSize: 12 }}>
+                        Verify this verdict →
+                      </Link>
+                    </div>
+                  )}
+                </div>
+              )}
               {res.txHash && res.network === "local" && <div>Local tx: {short(res.txHash)} (local chain, no explorer)</div>}
               {res.txHash && res.network !== "local" && (
                 <div>

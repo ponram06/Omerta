@@ -236,6 +236,8 @@ async function handleConfess() {
     network: NET,
     txHash: revealRes.hash,
     pactHash: chosen.hash,
+    payout,
+    membersCount: Number(convicted.args.members ?? chosen.pact.members.length),
     note: `Confessed standing cartel ${chosen.hash.slice(0, 10)}… on ${LABEL}: ${String(convicted.args.members)} members convicted; payout credited to fresh address ${payout.slice(0, 10)}….`,
   };
 }
