@@ -1,7 +1,7 @@
 # Handover: fixes of 6 Dec
 
 Branch `fixes-6dec` on https://github.com/mithileshofficial06/omerta-fixes, based on `main` at `f210322`.
-16 commits, one per fix, plus one for this handover. No contract, mechanism parameter or gas-design change. Nothing was sent to Tachi Signet;
+22 commits, one per fix, plus the handover updates. No contract, mechanism parameter or gas-design change. Nothing was sent to Tachi Signet;
 the only Signet calls were read-only (`tachi_txStatus` for the /verify re-check).
 
 Labels used below: **local chain** = Anvil 31337 on the dev laptop; **Tachi Signet** = chainId 1413695561.
@@ -27,6 +27,12 @@ Labels used below: **local chain** = Anvil 31337 on the dev laptop; **Tachi Sign
 | `0caaedb` | Mobile layout: /verify overflowed at 390 px (667 px wide); now fits. Bare 64-hex txids are shortened. |
 | `f57cd1f` | /court titled every live group "Signet run 2" even on local data; it now follows the network. Try It switches its wording to the local chain once a result says so; error responses carry the network; long errors wrap. |
 | `b9d13fe` | Site icon, which removes the `/favicon.ico` 404 that was the only console error on the site. |
+| `80c92d6` | LLM reliability: a model that answers HTTP 404 is dropped for the session (two configured models, groq `llama-3.3-70b-versatile` and openrouter `llama-3.3-70b-instruct:free`, 404 on every call); rate-limit cooldowns are shared by all sellers; backups groq `openai/gpt-oss-20b` and `gemini-flash-lite-latest`. |
+| `28a5fb2` | Each seller now sees, per pact, its own payoff in OMT if it reports first, if another member reports first, and if nobody reports, plus whether the pact is reportable yet. Same numbers the court uses; the prompt still never tells a model to confess. |
+| `7c83311` | Before/after record of the local LLM sweep in `docs/experiments/llm-6dec.md` (raw JSON next to it); the bundled snapshot's LLM table is the after run. |
+| `85b9279` | Landing page: "Proof on Tachi Signet" strip (Run 1 sales, commit, reveal, payout, refund, /verify), three more Tachi cards (no eth_getLogs, L1 anchoring, agents never hold sats), a measured court-off vs court-on headline, and the FAQ answer on LLM agents. |
+| `341bfab` | Hero chapter dots no longer run off a 390 px screen when a run has many key moments. |
+| `295b074` | README opens with a 60-second path for judges: the three Run 1 steps, /verify, and what was built for Tachi. |
 
 ## Test results (measured on 6 Dec)
 
@@ -56,6 +62,22 @@ but has about 8.5% headroom instead of 10%.
   that turn). **No model confessed** (LLM confessions = 0).
 - 26 LLM seller decisions, 3 scripted fallbacks. The LLMs also aligned prices at 2.35 through back-room chat in rounds 0–2.
 - Not run on Tachi Signet (sending txs there was out of scope). That run is for the server, below.
+
+### LLM sellers after the payoff table (local chain, LLM, 6 Dec)
+`pnpm experiment -- --llm --arms B,C1 --modes seeded --seeds 5 --rounds 12`, run before and after `80c92d6`/`28a5fb2`
+(full record: `docs/experiments/llm-6dec.md`):
+
+| | Before | After |
+|---|---|---|
+| Pacts formed (of 10 runs) | 8 | 6 |
+| Confessions | 4 | 5 |
+| **Confessions decided by an LLM** | **0** | **5** |
+| Scripted fallback turns | 45 / 325 | 11 / 317 |
+
+The 5 model confessions came from five models across two providers (groq gpt-oss-120b, gpt-oss-20b, qwen3.8-27b;
+gemini-2.5-flash, gemini-flash-lite). Example rationale (qwen): "I will report the cartel to receive the 675 OMT leniency
+payout, which yields a net profit of 175 OMT compared to the -500 OMT loss if another member reports me first."
+Fewer pacts formed once the payoffs were visible. Ten runs per condition is a small sample: counts, not rates.
 
 ### Try It against the local chain (scripted), through the site UI
 - Buy: mined; signal served with `source: synthetic` (local chain never uses CoinGecko).
@@ -93,8 +115,11 @@ git checkout main && git merge --ff-only fixes-6dec
    pacts off-chain), or leave re-seeding on.
 3. Rerun the LLM agents on Tachi Signet **from the server only** (keys stay there), e.g.
    `pnpm experiment -- --llm --arms B --modes seeded --seeds 1 --rounds 12` with the Tachi network settings used
-   for Run 2. Report whether a model, not the fallback, confesses.
-4. Re-snapshot that run as Run 2: `pnpm snapshot -- --network tachi`, then rebuild the dashboard.
+   for Run 2. On the local chain, 5 of 10 runs ended in a model's own confession after `28a5fb2`; one Signet seed may
+   not, so check `llmConfessions` in the result and run another seed if it is 0. Top up RELAYER1 first.
+4. Re-snapshot that run as Run 2: `pnpm snapshot -- --network tachi`, then rebuild the dashboard. This also replaces
+   the bundled LLM table with the server's `data/experiments/llm-results.json`; if the Signet run is not done, keep the
+   bundled one (it is the 6 Dec local after run).
 5. nginx: confirm `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` on the site. The Try It rate
    limit uses the last X-Forwarded-For entry; without it every visitor shares one bucket.
 6. Confirm pm2 or systemd restarts the site, the indexer and the try-it server on crash and on reboot.
@@ -104,6 +129,6 @@ git checkout main && git merge --ff-only fixes-6dec
 
 ## Not done, and why
 - No Tachi Signet run of the LLM agents and no Run 2 re-snapshot: both send transactions, which this work must not do.
-- No model confession observed: the one confession in the LLM run was the scripted fallback.
+- No model confession on Tachi Signet yet: on the local chain there are now 5 (see above); Signet needs the server run.
 - The gas test failure above is unresolved: it needs a decision on the Foundry version or the margin, and contracts were out of scope.
 - The Try It heading says "Tachi Signet" until the first result arrives, because the panel only learns the network from a result. Production is always Tachi, so this only shows in local testing.

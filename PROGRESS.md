@@ -1,5 +1,12 @@
 # Omertà: progress
 
+## 6 Dec (later): LLM confessions and judge-facing pages (local only; nothing sent to Signet)
+Sellers now see their payoff per outcome (report first / reported by another / nobody reports) and dead LLM models are
+dropped. Local chain, LLM, B+C1 seeded x5 seeds, 12 rounds: LLM confessions 0 -> 5, fallback turns 45/325 -> 11/317,
+pacts formed 8 -> 6 (`docs/experiments/llm-6dec.md`). Landing page: Signet proof strip, Tachi cards, measured headline,
+FAQ; README opens with a judges' path. Gates: typecheck, unit 27/27, demo 38/38, build, 21/21 screenshots without
+overflow. Next: owner merges and runs the server steps in HANDOVER-6dec.md (Signet LLM run is now step 3).
+
 ## 6 Dec: fixes branch (local only; nothing sent to Signet)
 Branch `fixes-6dec` on mithileshofficial06/omerta-fixes, 16 fix commits + handover; details, test results and server steps in
 `HANDOVER-6dec.md`. Gates: typecheck pass, unit 27/27, demo 38/38 (local chain), dashboard build pass, 21/21 page×width
