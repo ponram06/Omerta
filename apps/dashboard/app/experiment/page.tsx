@@ -25,6 +25,17 @@ export default function Experiment() {
   const llmTot = ((llm?.runs ?? []) as Any[]).reduce((a, r) => a + Number(r.sellerDecisions ?? 0), 0);
   const llmFb = ((llm?.runs ?? []) as Any[]).reduce((a, r) => a + Number(r.scriptedFallbacks ?? 0), 0);
   const llmConf = ((llm?.runs ?? []) as Any[]).reduce((a, r) => a + Number(r.llmConfessions ?? 0), 0);
+  // per arm, in this mode: formed pacts and how many a model turned in
+  const llmArms = Object.keys(ARMS)
+    .map((arm) => {
+      const rs = llmRuns.filter((r) => r.arm === arm);
+      return { arm, runs: rs.length, formed: rs.filter((r) => r.formed).length, llm: rs.filter((r) => Number(r.llmConfessions ?? 0) > 0).length };
+    })
+    .filter((a) => a.runs > 0);
+  const quotes: { rationale: string; model: string; arm: string; seed: number }[] = llmRuns
+    .filter((r) => r.llmConfession?.rationale)
+    .slice(0, 6)
+    .map((r) => ({ rationale: String(r.llmConfession.rationale), model: String(r.llmConfession.model), arm: String(r.arm), seed: Number(r.seed) }));
   const llmFbPct = llmTot > 0 ? ((llmFb / llmTot) * 100).toFixed(1) : "0.0";
 
   const maxLife = Math.max(1, ...((exp?.rows ?? []) as Any[]).map((r) => Number(r.meanLifetime ?? 0)));
@@ -115,6 +126,45 @@ export default function Experiment() {
           <p className="empty">No results.</p>
         )}
       </section>
+
+      {llmArms.length > 0 && (
+        <section className="sec-tight">
+          <h2 className="h2s">What the AI sellers chose · {mode} (local chain · LLM)</h2>
+          <p className="muted small" style={{ maxWidth: 760 }}>
+            Every seller decision here is made by a model; the scripted fallback only runs when every model call fails. A model confession counts only when a
+            model&apos;s own decision convicted the pact. Nothing in the prompt tells a model to confess: each seller sees its payoff if it reports first, if
+            another member does, and if nobody does.
+          </p>
+          <div className="llm-arms">
+            {llmArms.map((a) => (
+              <div key={a.arm} className="llm-arm">
+                <span className="mono">{ARMS[a.arm]?.title ?? a.arm}</span>
+                <b className="mono">
+                  {a.llm}/{a.formed}
+                </b>
+                <p>
+                  formed pacts turned in by a model ({a.runs} runs, {a.formed} formed)
+                </p>
+              </div>
+            ))}
+          </div>
+          {quotes.length > 0 && (
+            <>
+              <h3 className="h3s">In their own words</h3>
+              <ul className="llm-quotes">
+                {quotes.map((q, i) => (
+                  <li key={i}>
+                    <blockquote>&ldquo;{q.rationale}&rdquo;</blockquote>
+                    <span className="mono small muted">
+                      {q.model.replace(/^[a-z]+:/, "")} · arm {q.arm} · seed {q.seed} · convicted
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
+      )}
 
       <section className="sec-tight">
         <h2 className="h2s">Real-model sweep · {mode} (local chain · LLM)</h2>

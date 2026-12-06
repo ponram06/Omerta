@@ -682,3 +682,13 @@ input[type="range"] { accent-color: var(--klein); width: 100%; }
 .chap-dots { flex-wrap: wrap; max-width: 100%; }
 .chap-dots button:not(.chap-auto) { flex: 0 1 26px; min-width: 6px; }
 .chap-dots button.on { flex-basis: 44px; }
+/* experiment: LLM choices per arm and quotes */
+.llm-arms { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin: 20px 0 8px; }
+.llm-arm { border-top: 1px solid var(--ink); padding-top: 12px; min-width: 0; }
+.llm-arm span { font-size: 11px; letter-spacing: 0.08em; color: var(--ink-3); }
+.llm-arm b { display: block; font-size: 40px; font-weight: 500; color: var(--klein); margin: 4px 0; }
+.llm-arm p { margin: 0; font-size: 14px; color: var(--ink-2); }
+.h3s { font-size: 18px; font-weight: 500; margin: 28px 0 12px; }
+.llm-quotes { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; max-width: 860px; }
+.llm-quotes li { border-left: 3px solid var(--klein); padding: 6px 0 6px 16px; min-width: 0; overflow-wrap: anywhere; }
+.llm-quotes blockquote { margin: 0 0 6px; font-size: 16px; line-height: 1.5; color: var(--ink); }
