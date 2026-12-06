@@ -55,7 +55,11 @@ export function hasVendorKey(v: string): boolean {
 /** Real LLM brain. The key value is read from .env and never logged. */
 export class LlmBrain implements Brain {
   readonly label: string;
-  private cooldown = new Map<string, number>();
+  /** Shared by every seller: rate limits and missing models belong to the API key, not the agent. */
+  private static cooldown = new Map<string, number>();
+  private get cooldown() {
+    return LlmBrain.cooldown;
+  }
   constructor(readonly vendor: Vendor) {
     this.label = `${vendor}:${env(VENDOR[vendor].model) || VENDOR[vendor].defaultModel}`;
   }
@@ -68,13 +72,20 @@ export class LlmBrain implements Brain {
     const reasons: string[] = [];
     const providers = [...new Set([this.vendor, ...Object.keys(VENDOR) as Vendor[]])];
     const candidates = providers.map(vendor => ({vendor, model: env(VENDOR[vendor].model, VENDOR[vendor].defaultModel)}));
-    candidates.push({vendor: "groq", model: "openai/gpt-oss-120b"}, {vendor: "groq", model: "qwen/qwen3.8-27b"});
+    // Backups with separate rate limits. A model that answers 404 is dropped for the session.
+    for (const c of [
+      {vendor: "groq" as Vendor, model: "openai/gpt-oss-120b"},
+      {vendor: "groq" as Vendor, model: "qwen/qwen3.8-27b"},
+      {vendor: "groq" as Vendor, model: VENDOR.groq.defaultModel},
+      {vendor: "gemini" as Vendor, model: VENDOR.gemini.defaultModel},
+    ])
+      if (!candidates.some(x => x.vendor === c.vendor && x.model === c.model)) candidates.push(c);
     // Allow a rate-limited turn one recovery window before using its scripted policy.
     for (let pass = 0; pass < 2; pass++) {
       for (const {vendor, model} of candidates) {
         const label = vendor + ":" + model;
         if (Date.now() < (this.cooldown.get(label) ?? 0)) {
-          reasons.push(label + ": rate-limit cooldown");
+          reasons.push(label + (this.cooldown.get(label) === Number.POSITIVE_INFINITY ? ": model unavailable (404)" : ": rate-limit cooldown"));
           continue;
         }
         try {
@@ -87,11 +98,13 @@ export class LlmBrain implements Brain {
         } catch (e) {
           const why = e instanceof Error ? e.message.replace(/key=[^&\s]+/g, "key=***").slice(0, 80) : "error";
           if (/429/.test(why)) this.cooldown.set(label, Date.now() + 60_000);
+          if (/HTTP 404/.test(why)) this.cooldown.set(label, Number.POSITIVE_INFINITY);
           reasons.push(label + ": " + why);
         }
       }
       if (pass || !candidates.every(({vendor, model}) => (this.cooldown.get(vendor + ":" + model) ?? 0) > Date.now())) break;
-      const earliest = Math.min(...this.cooldown.values());
+      const earliest = Math.min(...[...this.cooldown.values()].filter(Number.isFinite));
+      if (!Number.isFinite(earliest)) break; // every model is gone for good: use the scripted policy
       await new Promise(resolve => setTimeout(resolve, Math.max(1000, earliest - Date.now())));
     }
     return { ...fallback(), attempts: reasons, brain: "mock-fallback(" + reasons.join(", ") + ")" };
