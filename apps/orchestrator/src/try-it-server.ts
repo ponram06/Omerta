@@ -296,6 +296,7 @@ const server = createServer(async (req, res) => {
     res.end(
       JSON.stringify({
         ok: false,
+        network: NET,
         paused: Boolean(e.paused),
         noCartelsLeft: Boolean(e.noCartelsLeft),
         error: e.message,

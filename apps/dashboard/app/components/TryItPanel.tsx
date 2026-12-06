@@ -27,6 +27,7 @@ export function TryItPanel() {
   const [busy, setBusy] = useState<"buy" | "confess" | null>(null);
   const [res, setRes] = useState<TryResult | null>(null);
   const [noCartelsLeft, setNoCartelsLeft] = useState(false);
+  const [local, setLocal] = useState(false);
 
   useEffect(() => {
     if (!res?.ok || !res.txHash || res.network === "local" || res.l1Txid || res.status === "failed") return;
@@ -57,6 +58,7 @@ export function TryItPanel() {
       });
       const data = (await r.json()) as TryResult;
       if (data.noCartelsLeft) setNoCartelsLeft(true);
+      if (data.network) setLocal(data.network === "local");
       setRes(data);
     } catch (e) {
       setRes({ ok: false, error: e instanceof Error ? e.message : "Live actions unavailable" });
@@ -68,7 +70,7 @@ export function TryItPanel() {
   return (
     <section className="panel" style={{ margin: "24px 0" }}>
       <div className="panel-head">
-        <h2>Try it live on Tachi Signet (no wallet required)</h2>
+        <h2>{local ? "Try it on the local chain (Anvil, not Signet)" : "Try it live on Tachi Signet (no wallet required)"}</h2>
         <span className="mono tiny">
           {res?.visitorRemaining !== undefined
             ? `${res.visitorRemaining}/3 visitor · ${res.dailyRemaining}/25 daily`
@@ -77,18 +79,18 @@ export function TryItPanel() {
       </div>
       <div style={{ padding: 18, display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
         <button type="button" className="btn btn-primary" disabled={busy !== null} onClick={() => run("buy")}>
-          {busy === "buy" ? "Submitting Signet tx…" : "Buy a signal (via Treasury)"}
+          {busy === "buy" ? (local ? "Submitting local tx…" : "Submitting Signet tx…") : "Buy a signal (via Treasury)"}
         </button>
         <button type="button" className="btn btn-acid" disabled={busy !== null || noCartelsLeft} onClick={() => run("confess")}>
           {noCartelsLeft ? "No cartels left" : busy === "confess" ? "Submitting confession…" : "Turn in the cartel (Confess)"}
         </button>
-        <span className="small muted">Relayers pay gas via ERC-2771 forwarder. Every click submits a new Signet tx.</span>
+        <span className="small muted">Relayers pay gas via ERC-2771 forwarder. Every click submits a new {local ? "local-chain" : "Signet"} tx.</span>
       </div>
 
       {res && (
         <div style={{ padding: "0 18px 18px", fontSize: 13 }} className="mono">
           {!res.ok ? (
-            <div className="pill pill-bad">{res.error ?? "Live actions unavailable"}</div>
+            <div className="pill pill-bad" style={{ whiteSpace: "normal", overflowWrap: "anywhere", height: "auto", lineHeight: 1.5 }}>{res.error ?? "Live actions unavailable"}</div>
           ) : (
             <div style={{ display: "grid", gap: 6 }}>
               <div>

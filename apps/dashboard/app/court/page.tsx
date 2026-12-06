@@ -165,7 +165,14 @@ export default function Court() {
       </header>
 
       {[
-        { title: "Signet run 2: live market with LLM agents + Try it (0xd250…)", items: docket, anchorsMap: d?.anchors },
+        {
+          title:
+            d?.network === "tachi"
+              ? `Signet run 2: live market with LLM agents + Try it (${String(d?.contracts?.OmertaCourt ?? "0xd250").slice(0, 6)}…)`
+              : `Local chain (${d?.network ?? "unknown"}): current run, not on Signet (${String(d?.contracts?.OmertaCourt ?? "").slice(0, 6)}…)`,
+          items: docket,
+          anchorsMap: d?.anchors,
+        },
         { title: "Signet run 1: settlement + red-team drills (0x77ce…)", items: run1Docket, anchorsMap: run1?.anchors },
       ].map((group) => (
         <section key={group.title} className="sec-tight">
