@@ -2,7 +2,7 @@
 
 This repository was imported from a ZIP after development on another computer. Its feature-by-feature commits record the import date. The original Git history was unavailable.
 
-> **Build timeline:** Contracts, local Anvil agents, and the dashboard were built on 4 Dec 2026, imported into this repository feature-by-feature, then followed by live Tachi Signet deployment, real-LLM sweep, Verdict Verifier, `@omerta/mcp`, Try It panel, and Azure deployment commits on 4–5 Dec 2026.
+> **Build timeline:** Contracts, local Anvil agents, and the dashboard were built on 4 Dec 2026, imported into this repository feature-by-feature, then followed by live Tachi Signet deployment, real-LLM sweep, Verdict Verifier, `@omerta/mcp`, Try It panel, and Azure deployment commits on 4–5 Dec 2026. The 6 Dec fixes were developed on a branch and rebased in one step, so they share a timestamp.
 
 **Every AI cartel swears silence. Omertà pays whoever breaks it, and never names who did.**
 
