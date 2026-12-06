@@ -62,6 +62,9 @@ importers:
       three:
         specifier: ^0.187.0
         version: 0.187.0
+      viem:
+        specifier: ^2.58.8
+        version: 2.58.8(typescript@5.9.3)
     devDependencies:
       '@types/node':
         specifier: ^22.10.0

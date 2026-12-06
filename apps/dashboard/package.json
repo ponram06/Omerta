@@ -16,7 +16,8 @@
     "postprocessing": "^6.39.6",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "three": "^0.187.0"
+    "three": "^0.187.0",
+    "viem": "^2.58.8"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

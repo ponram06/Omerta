@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { Footer } from "../components/Nav";
-import { type Any, type Ev, big, nameBook, num, omt, short } from "../lib";
+import { type Any, type Ev, nameBook, omt, short } from "../lib";
+import { type VerifyReport, verifyPact } from "./check";
 import { useOmerta } from "../providers";
 
 const lc = (v: unknown) => String(v ?? "").toLowerCase();
@@ -54,92 +55,54 @@ function VerifyInner() {
 
   const target = input.trim().toLowerCase();
 
-  const report = useMemo(() => {
+  const run = useMemo(() => {
     if (!target) return null;
     const inRun2 = evs.some((e) => lc(e.args?.pactHash) === target);
-    const activeEvs = inRun2 ? evs : run1Evs.some((e) => lc(e.args?.pactHash) === target) ? run1Evs : evs;
-    const activeData = inRun2 ? d : run1 ?? d;
-    const runLabel = inRun2 ? "Signet run 2 (0xd250…)" : run1Evs.some((e) => lc(e.args?.pactHash) === target) ? "Signet run 1 (0x77ce…)" : (d?.network ?? "chain");
-
-    const joined = activeEvs.filter((e) => e.event === "PactJoined" && e.contract !== "RetaliatingCartel" && lc(e.args?.pactHash) === target);
-    const verdict = activeEvs.find((e) => e.event === "PactConvicted" && lc(e.args?.pactHash) === target);
-    const convicted = activeEvs.filter((e) => e.event === "Convicted" && lc(e.args?.pactHash) === target);
-    const repudiated = activeEvs.filter((e) => e.event === "Repudiated" && lc(e.args?.pactHash) === target);
-    const enforced = activeEvs.filter((e) => e.event === "PactEnforced" && lc(e.args?.pactHash) === target);
-
-    const backroomMsg = ((activeData?.backroom ?? []) as Any[]).find(
-      (m) => lc(m?.pactHash) === target || lc(m?.pact?.pactHash) === target,
-    );
-    const pactObj = backroomMsg?.pact ?? backroomMsg;
-    const sigs: string[] = Array.isArray(backroomMsg?.sigs) ? backroomMsg.sigs : Array.isArray(pactObj?.sigs) ? pactObj.sigs : [];
-
-    const members = [
-      ...new Set([
-        ...joined.map((e) => String(e.args.member)),
-        ...(Array.isArray(pactObj?.members) ? pactObj.members.map(String) : []),
-        ...convicted.map((e) => String(e.args.member)),
-      ]),
-    ];
-
-    const floorWei =
-      pactObj?.floor !== undefined
-        ? big(pactObj.floor)
-        : joined[0]?.args?.floor !== undefined
-          ? big(joined[0].args.floor)
-          : enforced[0]?.args?.floor !== undefined
-            ? big(enforced[0].args.floor)
-            : 0n;
-
-    const firstBlock = joined[0]?.blockNumber ?? verdict?.blockNumber ?? Infinity;
-    const roundsBefore = activeEvs.filter((e) => e.event === "RoundClosed" && e.blockNumber <= (verdict?.blockNumber ?? firstBlock));
-    const refWei = roundsBefore.length
-      ? big(roundsBefore[roundsBefore.length - 1]!.args.reference)
-      : big(activeData?.reference ?? 2_000_000_000_000_000_000n);
-    const harmLimitWei = (refWei * 105n) / 100n;
-    const harmPassed = floorWei > 0n && floorWei > harmLimitWei;
-
-    const sales = activeEvs.filter((e) => e.event === "Sold");
-    const memberReceipts = members.map((m) => {
-      const mLc = lc(m);
-      const matchingSales = sales.filter((s) => lc(s.args?.seller) === mLc && (floorWei === 0n || big(s.args?.price) >= floorWei));
-      const rep = repudiated.find((r) => lc(r.args?.member) === mLc);
-      const conv = convicted.find((c) => lc(c.args?.member) === mLc);
-      return {
-        address: m,
-        name: nm(m),
-        matchingSales,
-        corroborated: matchingSales.length >= 2,
-        repudiated: Boolean(rep),
-        convicted: Boolean(conv),
-        slashed: conv ? conv.args.slashed : undefined,
-      };
-    });
-
-    const payout = verdict
-      ? activeEvs.find((e) => e.event === "PayoutCredited" && e.blockNumber >= verdict.blockNumber)
-      : undefined;
-    const anchor = verdict && activeData?.network === "tachi" ? activeData?.anchors?.[verdict.txHash] : undefined;
-    const payoutAnchor = payout && activeData?.network === "tachi" ? activeData?.anchors?.[payout.txHash] : undefined;
-
-    const found = joined.length > 0 || Boolean(verdict) || convicted.length > 0 || Boolean(backroomMsg);
-
+    const inRun1 = !inRun2 && run1Evs.some((e) => lc(e.args?.pactHash) === target);
     return {
-      found,
-      runLabel,
-      members,
-      sigs,
-      sigsValid: members.length > 0 && (sigs.length >= members.length || joined.length >= members.length),
-      floorWei,
-      refWei,
-      harmLimitWei,
-      harmPassed,
-      memberReceipts,
-      verdict,
-      payout,
-      anchor,
-      payoutAnchor,
+      evs: inRun2 ? evs : inRun1 ? run1Evs : evs,
+      data: inRun2 ? d : inRun1 ? run1 : d,
+      label: inRun2 ? (d?.network === "tachi" ? "Signet run 2 (0xd250…)" : "local chain") : inRun1 ? "Signet run 1 (0x77ce…)" : (d?.network ?? "chain"),
+      found: inRun2 || inRun1,
     };
-  }, [target, evs, run1Evs, d, run1, nm]);
+  }, [target, evs, run1Evs, d, run1]);
+
+  const [report, setReport] = useState<VerifyReport | null>(null);
+  useEffect(() => {
+    let stop = false;
+    setReport(null);
+    if (!run?.found) return;
+    void verifyPact(target, run.data, run.evs).then((r) => {
+      if (!stop) setReport(r);
+    });
+    return () => {
+      stop = true;
+    };
+  }, [run, target]);
+
+  // Bitcoin anchoring: the snapshot's stored status, re-checked live through tachi_txStatus
+  const verdictTx = report?.verdict?.txHash;
+  const payoutEv = useMemo(
+    () => (report?.verdict ? run?.evs.find((e) => e.event === "PayoutCredited" && e.txHash === report.verdict!.txHash) : undefined),
+    [report, run],
+  );
+  const onTachi = run?.data?.network === "tachi";
+  const [live, setLive] = useState<Record<string, { stage?: string; l1Txid?: string | null }>>({});
+  useEffect(() => {
+    if (!onTachi || !verdictTx) return;
+    let stop = false;
+    void fetch(`/api/try-it?tx=${encodeURIComponent(verdictTx)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((p: { stage?: string; l1Txid?: string | null } | null) => {
+        if (!stop && p && p.stage && p.stage !== "unknown") setLive((cur) => ({ ...cur, [verdictTx]: p }));
+      })
+      .catch(() => {});
+    return () => {
+      stop = true;
+    };
+  }, [onTachi, verdictTx]);
+  const stored = verdictTx ? run?.data?.anchors?.[verdictTx] : undefined;
+  const now = verdictTx ? live[verdictTx] : undefined;
 
   return (
     <div className="page doc">
@@ -180,73 +143,87 @@ function VerifyInner() {
         </div>
       </header>
 
-      {!report || !report.found ? (
+      {!run?.found ? (
         <section className="case" style={{ padding: 28 }}>
           <p className="empty">
-            {target ? `No pact matching ${short(target)} found in the active ${d?.network ?? "chain"} snapshot.` : "Enter or select a pact hash above to verify."}
+            {target ? `No pact matching ${short(target)} found in the loaded snapshots.` : "Enter or select a pact hash above to verify."}
           </p>
+        </section>
+      ) : !report ? (
+        <section className="case" style={{ padding: 28 }}>
+          <p className="empty">Re-checking signatures…</p>
         </section>
       ) : (
         <article className="case">
           <div className="case-head">
             <div>
-              <div className="mono tiny">PACT HASH · {report.runLabel}</div>
+              <div className="mono tiny">PACT HASH · {run.label}</div>
               <h2 className="mono" style={{ fontSize: 18, wordBreak: "break-all" }}>
                 {target}
               </h2>
             </div>
             <span className={`pill ${report.verdict ? "pill-ok" : "pill-bad"}`}>
-              {report.verdict ? "CONVICTED ON-CHAIN" : "UNSETTLED / NO VERDICT"}
+              {report.verdict ? "CONVICTED ON-CHAIN" : report.rejected ? "REVEAL REJECTED" : "NO VERDICT"}
             </span>
           </div>
 
           <div className="case-grid">
             <section>
-              <h3>1 · Signatures &amp; Harm Test</h3>
+              <h3>1 · Signatures &amp; harm test</h3>
               <ul className="timeline">
                 <li>
-                  <span className="mono">{report.sigsValid ? "PASS" : "CHECK"}</span>
+                  <span className="mono">{report.termsFound ? "PASS" : "N/A"}</span>
                   <b>
-                    Member signatures ({report.sigs.length > 0 ? `${report.sigs.length} EIP-712 sigs` : `${report.members.length} on-chain PactJoined`})
+                    {report.termsFound
+                      ? "Pact terms from the back room hash (EIP-712, OmertaCourt v2) to this pact hash"
+                      : "Pact terms are not in this run's back-room record, so signatures and the harm test cannot be re-checked here"}
                   </b>
                 </li>
-                <li>
-                  <span className="mono">FLOOR</span>
-                  <b>{report.floorWei > 0n ? `${omt(report.floorWei)} OMT` : "Derived from enforcement/sales"}</b>
-                </li>
-                <li>
-                  <span className="mono">REF × 1.05</span>
-                  <b>
-                    {omt(report.refWei)} × 1.05 = {omt(report.harmLimitWei)} OMT
-                  </b>
-                </li>
-                <li>
-                  <span className="mono">{report.harmPassed ? "PASS" : "INFO"}</span>
-                  <b>
-                    {report.floorWei > 0n
-                      ? report.harmPassed
-                        ? `Harm test satisfied (${num(report.floorWei).toFixed(2)} > ${num(report.harmLimitWei).toFixed(2)})`
-                        : `Within 1.05x safe harbour`
-                      : "Floor price not recorded in back-room cache"}
-                  </b>
-                </li>
+                {report.termsFound && (
+                  <li>
+                    <span className="mono">{report.allSigned ? "PASS" : "FAIL"}</span>
+                    <b>
+                      {report.members.filter((m) => m.signed).length}/{report.members.length} member signatures recover to the members
+                    </b>
+                  </li>
+                )}
+                {report.terms && (
+                  <li>
+                    <span className="mono">FLOOR</span>
+                    <b>
+                      {omt(report.terms.floor)} OMT, rounds {String(report.terms.fromRound)}–{String(report.terms.toRound)}
+                    </b>
+                  </li>
+                )}
+                {report.terms && (
+                  <li>
+                    <span className="mono">{report.harmPassed === undefined ? "N/A" : report.harmPassed ? "PASS" : "FAIL"}</span>
+                    <b>
+                      {report.ref === undefined
+                        ? `Reference for round ${String(report.terms.fromRound)} not in the event record`
+                        : `Harm test: ${omt(report.terms.floor)} ≥ 1.05 × ${omt(report.ref)} (reference at round ${String(report.terms.fromRound)}) = ${omt(report.harmLimit)}`}
+                    </b>
+                  </li>
+                )}
               </ul>
             </section>
 
             <section>
-              <h3>2 · Corroborating Sale Receipts</h3>
+              <h3>2 · Corroborating sale receipts</h3>
               <ul className="members">
-                {report.memberReceipts.map((m) => (
+                {report.members.map((m) => (
                   <li key={m.address}>
                     <span>
-                      <b>{m.name}</b> <i className="mono">{short(m.address)}</i>
+                      <b>{nm(m.address)}</b> <i className="mono">{short(m.address)}</i>
                     </span>
                     <span className="mono" style={{ fontSize: 12 }}>
-                      {m.matchingSales.length} receipts {m.corroborated ? "· CORROBORATED" : ""}
-                      {m.repudiated ? " · REPUDIATED" : ""}
+                      {report.terms
+                        ? `${m.receipts.length} qualifying receipt${m.receipts.length === 1 ? "" : "s"} ≥ floor${m.corroborated ? " · CORROBORATED" : ""}`
+                        : "terms unknown"}
+                      {m.signed === true ? " · SIGNED" : m.signed === false ? " · NO VALID SIGNATURE" : ""}
                     </span>
                     <span className={`pill ${m.convicted ? "pill-ok" : "pill-bad"}`}>
-                      {m.convicted ? `CONVICTED (-${omt(m.slashed)})` : "SPARED"}
+                      {m.convicted ? `CONVICTED (-${omt(m.slashed)})` : "NOT CONVICTED"}
                     </span>
                   </li>
                 ))}
@@ -256,48 +233,59 @@ function VerifyInner() {
 
           <div className="case-grid" style={{ borderTop: "1px solid var(--line)" }}>
             <section>
-              <h3>3 · Bitcoin L1 Anchoring</h3>
-              {d?.network === "tachi" ? (
+              <h3>3 · Bitcoin L1 anchoring</h3>
+              {onTachi ? (
                 <ul className="timeline">
                   <li>
                     <span className="mono">VERDICT</span>
                     <b>
-                      {report.anchor?.l1Txid ? (
+                      {now?.l1Txid || stored?.l1Txid ? (
                         <>
                           Anchored on Bitcoin ·{" "}
-                          <a href={`https://mempool.space/signet/tx/${report.anchor.l1Txid}`} target="_blank" rel="noreferrer" className="mono">
-                            {report.anchor.l1Txid}
+                          <a href={`https://mempool.space/signet/tx/${now?.l1Txid ?? stored?.l1Txid}`} target="_blank" rel="noreferrer" className="mono">
+                            {short(String(now?.l1Txid ?? stored?.l1Txid))}
                           </a>
+                          {now?.l1Txid ? " (re-checked now via tachi_txStatus)" : " (from the snapshot)"}
                         </>
                       ) : (
-                        `Settlement stage: ${report.anchor?.stage ?? "pending"}`
+                        `Settlement stage: ${now?.stage ?? stored?.stage ?? "pending"}`
                       )}
                     </b>
                   </li>
-                  {report.payout && (
+                  {now?.l1Txid && stored?.l1Txid && now.l1Txid !== stored.l1Txid && (
+                    <li>
+                      <span className="mono">NOTE</span>
+                      <b>
+                        The snapshot recorded L1 txid {short(stored.l1Txid)}; Tachi now reports {short(now.l1Txid)} as the settlement that covers this tx.
+                      </b>
+                    </li>
+                  )}
+                  {payoutEv && (
                     <li>
                       <span className="mono">PAYOUT</span>
-                      <b>
-                        {omt(report.payout.args?.amount)} OMT{" "}
-                        {report.payoutAnchor?.l1Txid ? (
-                          <a href={`https://mempool.space/signet/tx/${report.payoutAnchor.l1Txid}`} target="_blank" rel="noreferrer" className="mono">
-                            ({short(report.payoutAnchor.l1Txid)})
-                          </a>
-                        ) : null}
-                      </b>
+                      <b>{omt(payoutEv.args?.amount)} OMT credited in the verdict tx</b>
                     </li>
                   )}
                 </ul>
               ) : (
-                <p className="empty">Local Anvil run (switch to Tachi Signet for Bitcoin L1 anchors).</p>
+                <p className="empty">Local chain run: no Bitcoin anchoring.</p>
               )}
             </section>
             <section>
-              <h3>4 · Raw Verdict Event</h3>
+              <h3>4 · Raw verdict event</h3>
               {report.verdict ? (
                 <div className="mono" style={{ fontSize: 12, lineHeight: 1.7 }}>
                   <div>Block: {report.verdict.blockNumber}</div>
-                  <div style={{ wordBreak: "break-all" }}>Tx: {report.verdict.txHash}</div>
+                  <div style={{ wordBreak: "break-all" }}>
+                    Tx:{" "}
+                    {onTachi ? (
+                      <a href={`https://signet.tachibtcscan.com/tx/${report.verdict.txHash.replace(/^0x/, "")}`} target="_blank" rel="noreferrer">
+                        {report.verdict.txHash}
+                      </a>
+                    ) : (
+                      report.verdict.txHash
+                    )}
+                  </div>
                   <div>
                     <Link href="/court">Back to Court Docket →</Link>
                   </div>
