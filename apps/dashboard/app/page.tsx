@@ -67,6 +67,7 @@ function SectionHead({ n, kicker, title, lead }: { n: string; kicker: string; ti
 const TX = (h: string) => `https://signet.tachibtcscan.com/tx/${h}`;
 /** Run 1 on Tachi Signet (5 Dec, seeded and scripted): the whole story in three transactions. */
 const RUN1_PACT = "0x38990ee3fdc8cdb31c87f2d215c58c4ead5d451389dae9c3fff90ffc5a0b1a6f";
+const P4_PACT = "0xf8f60e7fafb4343068ab7768a68f5731a9cfb4b80fc1bf612cba771a5bac80f6";
 const PROOF: { k: string; t: string; b: string; links: [string, string][] }[] = [
   {
     k: "01 · CARTEL",
@@ -367,7 +368,7 @@ export default function Landing() {
             <Link href="/dashboard#try-it" className="btn btn-acid" style={{ padding: "6px 10px", fontSize: 12 }}>
               2. Turn it in
             </Link>
-            <Link href={`/verify?pact=${RUN1_PACT}`} className="btn btn-ghost" style={{ padding: "6px 10px", fontSize: 12 }}>
+            <Link href={String(d?.llmRun?.verifyPath ?? `/verify?pact=${P4_PACT}`)} className="btn btn-ghost" style={{ padding: "6px 10px", fontSize: 12 }}>
               3. Verify it
             </Link>
           </div>

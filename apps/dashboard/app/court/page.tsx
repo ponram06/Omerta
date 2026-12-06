@@ -54,7 +54,10 @@ function cases(evs: Ev[]): Case[] {
       get(h).verdict = e;
       lastVerdict = get(h);
     }
-    if (e.event === "PayoutCredited" && lastVerdict && !lastVerdict.payout) lastVerdict.payout = e;
+    if (e.event === "PayoutCredited") {
+      const target = [...by.values()].find((c) => c.verdict?.txHash === e.txHash) ?? lastVerdict;
+      if (target && !target.payout) target.payout = e;
+    }
     if (e.event === "PayoutPaid" && lastVerdict && !lastVerdict.paid) lastVerdict.paid = e;
     if (e.event === "Refunded" && h) get(h).refunds.push(e);
     if (e.event === "RefundClaimed" && h) get(h).claims.push(e);

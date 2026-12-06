@@ -8,8 +8,8 @@ const CONFESS_STEPS = [
   "Committing hash via Relayer 1… (~5 s)",
   "Waiting for commit block window… (~6 s)",
   "Revealing pact + receipts via Relayer 2… (~8 s)",
-  "3 sellers convicted identically · Payout sent to fresh address…",
-  "Anchoring verdict on Bitcoin L1…",
+  "Waiting for verdict… (~5 s)",
+  "Checking Tachi confirmation…",
 ];
 
 type TryResult = {
@@ -48,7 +48,7 @@ export function TryItPanel() {
   const latestVerdict = useMemo(() => {
     const v = [...evs].reverse().find((e) => e.event === "PactConvicted") ?? [...run1Evs].reverse().find((e) => e.event === "PactConvicted");
     if (!v) return null;
-    const p = ([...evs, ...run1Evs]).find((e) => e.event === "PayoutCredited" && e.blockNumber >= v.blockNumber);
+    const p = [...evs, ...run1Evs].find((e) => e.event === "PayoutCredited" && e.txHash === v.txHash);
     return { pactHash: String(v.args.pactHash ?? ""), txHash: v.txHash, members: String(v.args.members ?? 3), payout: p ? String(p.args.payout ?? "") : null };
   }, [evs, run1Evs]);
 
