@@ -144,6 +144,7 @@ export async function POST(req: Request) {
       l1Txid?: string;
       paused?: boolean;
       noCartelsLeft?: boolean;
+      network?: string;
       signal?: { asset?: string; priceUsd?: number; change24hPct?: number; volatilityBand?: string; source?: string; fallbackReason?: string };
     };
     if (!r.ok || !data.ok || !data.txHash) {
@@ -154,19 +155,23 @@ export async function POST(req: Request) {
           paused: Boolean(data.paused),
           noCartelsLeft: Boolean(data.noCartelsLeft),
           error: data.error ?? "Live actions unavailable: Signet trigger failed.",
+          txHash: data.txHash ?? null,
         },
         { status: data.noCartelsLeft ? 409 : 503 },
       );
     }
     const clean = data.txHash.replace(/^0x/, "");
+    const local = data.network === "local";
     return NextResponse.json({
       ok: true,
-      mode: "live-signet",
-      status: data.blockNumber ? "confirmed" : "pending",
+      mode: local ? "local-chain" : "live-signet",
+      network: local ? "local" : "tachi",
+      // an Anvil tx is mined when the trigger answers; a Tachi tx is tracked through tachi_txStatus
+      status: local || data.blockNumber ? "confirmed" : "pending",
       action,
       txHash: clean,
       blockNumber: data.blockNumber ?? null,
-      explorerUrl: `https://signet.tachibtcscan.com/tx/${clean}`,
+      explorerUrl: local ? null : `https://signet.tachibtcscan.com/tx/${clean}`,
       l1Txid: data.l1Txid ?? null,
       mempoolUrl: data.l1Txid ? `https://mempool.space/signet/tx/${data.l1Txid}` : null,
       signal: data.signal ?? null,

@@ -5,7 +5,8 @@ import { short } from "../lib";
 type TryResult = {
   ok: boolean;
   mode?: string;
-  status?: "pending" | "confirmed";
+  network?: string;
+  status?: "pending" | "confirmed" | "failed";
   stage?: string;
   action?: string;
   txHash?: string | null;
@@ -28,12 +29,12 @@ export function TryItPanel() {
   const [noCartelsLeft, setNoCartelsLeft] = useState(false);
 
   useEffect(() => {
-    if (!res?.ok || !res.txHash || res.status === "confirmed") return;
+    if (!res?.ok || !res.txHash || res.network === "local" || res.l1Txid || res.status === "failed") return;
     const t = setInterval(async () => {
       try {
         const r = await fetch(`/api/try-it?tx=${encodeURIComponent(res.txHash!)}`);
         if (!r.ok) return;
-        const p = (await r.json()) as { status?: "pending" | "confirmed"; stage?: string; l1Txid?: string | null; mempoolUrl?: string | null };
+        const p = (await r.json()) as { status?: "pending" | "confirmed" | "failed"; stage?: string; l1Txid?: string | null; mempoolUrl?: string | null };
         setRes((cur) =>
           cur && cur.txHash === res.txHash
             ? { ...cur, status: p.status ?? cur.status, stage: p.stage ?? cur.stage, l1Txid: p.l1Txid ?? cur.l1Txid, mempoolUrl: p.mempoolUrl ?? cur.mempoolUrl }
@@ -44,7 +45,7 @@ export function TryItPanel() {
       }
     }, 3500);
     return () => clearInterval(t);
-  }, [res?.ok, res?.txHash, res?.status]);
+  }, [res?.ok, res?.txHash, res?.status, res?.network, res?.l1Txid]);
 
   async function run(action: "buy" | "confess") {
     setBusy(action);
@@ -92,11 +93,16 @@ export function TryItPanel() {
             <div style={{ display: "grid", gap: 6 }}>
               <div>
                 <span className={`pill ${res.status === "confirmed" ? "pill-ok" : ""}`}>
-                  {res.status === "confirmed" ? "CONFIRMED ON SIGNET" : "PENDING ON TACHI…"}
+                  {res.network === "local"
+                    ? "MINED ON LOCAL CHAIN"
+                    : res.status === "confirmed"
+                      ? `CONFIRMED ON SIGNET${res.stage && res.stage !== "unknown" ? ` · ${res.stage}` : ""}`
+                      : "PENDING ON TACHI…"}
                 </span>{" "}
                 {res.note}
               </div>
-              {res.txHash && (
+              {res.txHash && res.network === "local" && <div>Local tx: {short(res.txHash)} (local chain, no explorer)</div>}
+              {res.txHash && res.network !== "local" && (
                 <div>
                   Tachi tx:{" "}
                   <a href={res.explorerUrl ?? `https://signet.tachibtcscan.com/tx/${res.txHash}`} target="_blank" rel="noreferrer">
