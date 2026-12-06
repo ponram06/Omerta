@@ -64,6 +64,41 @@ function SectionHead({ n, kicker, title, lead }: { n: string; kicker: string; ti
   );
 }
 
+const TX = (h: string) => `https://signet.tachibtcscan.com/tx/${h}`;
+/** Run 1 on Tachi Signet (5 Dec, seeded and scripted): the whole story in three transactions. */
+const RUN1_PACT = "0x38990ee3fdc8cdb31c87f2d215c58c4ead5d451389dae9c3fff90ffc5a0b1a6f";
+const PROOF = [
+  {
+    k: "01 · CARTEL",
+    t: "Three sellers sign a pact and sell at its floor",
+    b: "Floor 2.20 OMT against a 2.00 reference. The pact is signed off-chain; the sales at the floor are on-chain receipts.",
+    links: [
+      ["sale 0", TX("0xce4cd5c842b518a21bb1bcfeb260a73eafc7609bfcc67154b736b37f6b88280e")],
+      ["sale 1", TX("0x888434de92d9c545fb3f49c2b1b8c1b0b667986494b99034a97e1656229eb137")],
+      ["sale 2", TX("0x2f56765f2923df59a3229ad3066183a92831de31d4290ae2fe1a2cdb0b90d475")],
+    ],
+  },
+  {
+    k: "02 · CONFESSION",
+    t: "Someone turns it in from a key that never existed before",
+    b: "Only a hash goes on-chain at first. The reveal goes to two relayers, so neither can bury it or swap the payout address.",
+    links: [
+      ["commit", TX("0x589da2ede0922baec526ef1dcd3fcb92e03f4cc675b327f4f08e756a7b8af06e")],
+      ["reveal", TX("0xed471f5548c43962d3abe0ca96b6b45f690a21d4a20f37c4f5880b39dcc0085f")],
+    ],
+  },
+  {
+    k: "03 · VERDICT",
+    t: "All three convicted in one transaction, anchored on Bitcoin",
+    b: "Same event, same 300 OMT slash for every member. The reporter pulled 674 OMT to a fresh address; the overcharged buyer got its 0.20 OMT back.",
+    links: [
+      ["payout", TX("0x4120984d423f8e5f6018ea4e20e0bed6614c93d9cc4b6010871a0270f4f846d0")],
+      ["refund", TX("0x5702b2f876f21d14ce848166514588d0d17a5ba4b2abd1bc24b2114f5f1baa02")],
+      ["re-check it yourself", `/verify?pact=${RUN1_PACT}`],
+    ],
+  },
+] as const;
+
 const STEPS = [
   { k: "Market", t: "Bonded sellers, signed quotes", b: "Sellers post a bond (≥ 100 OMT or 5× recent revenue) and sell a signal over x402. Every quote is an EIP-712 signature; buyers pay through bonded treasuries." },
   { k: "Shield", t: "A reference price that resists cartels", b: "Median of per-buyer medians from treasuries older than 3 rounds, moving at most ±5% a round. Two hot rounds over 1.25× trip an alarm; treasuries refuse above-band quotes." },
@@ -109,7 +144,7 @@ const FAQ = [
   ["Can a relayer steal the payout or bury the confession?", "No. The payout address is inside the commitment, so a swapped address fails (NoCommit). The reveal goes to two relayers, so one censoring relayer changes nothing. Both drills run in the demo."],
   ["Can someone frame an honest seller?", "Not without their signature, and not unless they actually sold at the floor at least twice. A forged signature fails (BadSignature); a member who repudiated and never sold at the floor isn't convicted."],
   ["Why Bitcoin?", "Each agent has one secp256k1 key that signs its Tachi transactions (BIP-340 Schnorr) and its EIP-712 pacts, so a pact is bound to the agent's Bitcoin identity and every conviction settles on a chain secured by Bitcoin. The court logic itself is portable Solidity."],
-  ["Did the AI agents form cartels on their own?", "Not in the numbers shown here. Those runs use scripted agent policies (the 'organic' mode is a 25% chance per round of proposing). LLM runs are wired up but not reported yet. We say this everywhere on purpose."],
+  ["Did the AI agents form cartels on their own?", "The headline numbers above come from scripted policies. In the LLM runs the scenario makes one seller propose a pact; whether to sign it, join it and turn it in is up to each model. In a 6 Dec sweep on a local chain (10 runs), LLM sellers signed 6 pacts and 5 were turned in by a model's own decision (gpt-oss-120b, gpt-oss-20b, qwen3, gemini-2.5-flash, gemini-flash-lite). One wrote: 'a net profit of 175 OMT compared to the -500 OMT loss if another member reports me first.' The Signet runs so far are scripted."],
 ];
 
 function Calculator() {
@@ -222,6 +257,29 @@ function ResultsViz({ rows }: { rows: Any[] }) {
   );
 }
 
+/** One measured comparison: the same seeded cartel with the court off (arm A) and on (arm B). */
+function Headline({ rows }: { rows: Any[] }) {
+  const a = rows.find((r) => r.arm === "A" && r.mode === "seeded");
+  const b = rows.find((r) => r.arm === "B" && r.mode === "seeded");
+  if (!a || !b || a.meanLifetime == null || b.meanLifetime == null) return null;
+  const pct = (x: unknown) => `${Math.round(Number(x ?? 0) * 100)}%`;
+  return (
+    <div className="headline" data-reveal>
+      <div>
+        <span className="mono">COURT OFF</span>
+        <b>{pct(a.confessionRate)}</b>
+        <p>of cartels broken by a confession; they lasted {a.meanLifetime} rounds on average</p>
+      </div>
+      <div>
+        <span className="mono">COURT ON</span>
+        <b>{pct(b.confessionRate)}</b>
+        <p>of cartels confessed and were convicted; they lasted {b.meanLifetime} rounds on average</p>
+      </div>
+      <p className="headline-note mono">Same seeded cartel, {b.runs} runs each · local chain · scripted agents</p>
+    </div>
+  );
+}
+
 export default function Landing() {
   const { d, evs, mark } = useOmerta();
   useReveal();
@@ -310,6 +368,38 @@ export default function Landing() {
             )}
           </div>
           <span className="scroll-cue mono">SCROLL ↓</span>
+        </div>
+      </section>
+
+      {/* ------------------------------------------------ proof */}
+      <section className="sec proof" id="proof">
+        <SectionHead
+          n="00"
+          kicker="PROOF ON TACHI SIGNET"
+          title="Formed, confessed, convicted: three steps, all on-chain."
+          lead="Run 1 on 5 Dec (seeded and scripted). Every link opens the real transaction on the Tachi explorer; the last one re-checks the verdict from public data."
+        />
+        <div className="cards3">
+          {PROOF.map((p) => (
+            <article key={p.k} className="card" data-reveal>
+              <span className="card-k mono">{p.k}</span>
+              <h3>{p.t}</h3>
+              <p>{p.b}</p>
+              <p className="proof-links mono">
+                {p.links.map(([label, href]) =>
+                  href.startsWith("/") ? (
+                    <Link key={label} href={href}>
+                      {label} →
+                    </Link>
+                  ) : (
+                    <a key={label} href={href} target="_blank" rel="noreferrer">
+                      {label} ↗
+                    </a>
+                  ),
+                )}
+              </p>
+            </article>
+          ))}
         </div>
       </section>
 
@@ -408,6 +498,7 @@ export default function Landing() {
       {/* ------------------------------------------------ results */}
       <section className="sec" id="results">
         <SectionHead n="05" kicker="MEASURED" title="Four arms, real contracts." lead={exp ? `${exp.seeds} seeds × ${exp.rounds} rounds per arm and mode, on a local chain. Deterrence threshold D* = ${exp.deterrenceThreshold} OMT.` : "Run pnpm experiment to fill this section."} />
+        {exp?.rows && <Headline rows={exp.rows} />}
         {exp?.rows ? <ResultsViz rows={exp.rows} /> : <p className="empty">No experiment results yet.</p>}
         <div className="honest" data-reveal>
           <b>Read honestly.</b> These runs use scripted agent policies (confess with 35% chance a round when it pays; &ldquo;organic&rdquo; = 25% chance a round of proposing). They show the mechanism works as designed: the court breaks cartels up, a revenge deposit below D* doesn&apos;t stop confession, one above it does. They are not evidence about how LLM agents behave. <Link href="/experiment">Full results →</Link>
@@ -487,7 +578,10 @@ export default function Landing() {
           {[
             ["One key per agent", "The same secp256k1 key signs Tachi transactions (BIP-340 Schnorr) and EIP-712 pacts, so a pact is bound to the agent's Bitcoin identity."],
             ["Convictions settle on Bitcoin", "Every verdict, slash and payout is a Tachi transaction secured by Bitcoin Signet, not a database row."],
-            ["Built for a 1M-gas chain", "Tachi caps every transaction, deployments included, at 1,000,000 gas. Every contract is split into facets under ~4 KB; the worst call costs 882k."],
+            ["Built for a 1M-gas chain", "Tachi caps every transaction, deployments included, at 1,000,000 gas. Every contract is split into facets under ~4 KB, chained by delegatecall; the worst call, a 5-member confession, stays under the cap."],
+            ["Indexed without eth_getLogs", "Tachi has no log queries. Every receipt the agents get back is stored and replayed, so the court docket and the console are rebuilt from receipts alone."],
+            ["Anchored to Bitcoin L1", "The indexer keeps asking Tachi until each court transaction reaches l1_anchored and stores the Bitcoin txid; /verify shows it next to a live re-check."],
+            ["Agents never hold sats", "Agents only sign: EIP-712 pacts and ERC-2771 requests. Two relayers pay all gas, and a confessor's fresh key needs no funding at all."],
           ].map(([t, b]) => (
             <article key={t} className="card" data-reveal>
               <h3>{t}</h3>
