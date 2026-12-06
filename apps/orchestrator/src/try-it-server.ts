@@ -1,5 +1,6 @@
-// Live Signet trigger server for the dashboard's "Try it" panel.
-// Executes real Tachi Signet transactions via RELAYER1 / RELAYER2 without exposing keys to the browser.
+// Live trigger server for the dashboard's "Try it" panel.
+// Executes real transactions via RELAYER1 / RELAYER2 without exposing keys to the browser.
+// TRY_IT_NETWORK=tachi (default: Tachi Signet) or TRY_IT_NETWORK=local (Anvil, for testing).
 import { createServer } from "node:http";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -11,51 +12,46 @@ import {
   makeReader,
   makeSender,
   Omerta,
-  omt,
   pactHash,
   randomBytes32,
   roleKey,
   SERVICE,
-  signPact,
   signQuote,
-  sortMembers,
   type Pact,
 } from "@omerta/core";
+import { type StandingCartel, findCartelWindow, passesHarm, readMarketHistory, signStandingCartels } from "./standing-cartels.js";
 import { btcSignal, liveSignalWanted } from "@omerta/seller";
 import type { Address, Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 
 loadEnv();
 
-interface StandingCartel {
-  pactHash?: Hex;
-  pact: { members: Address[]; service: Hex; floor: string; fromRound: string; toRound: string; salt: Hex };
-  sigs: Hex[];
-  receiptIds: string[][];
-}
-
 const PORT = Number(process.env.TRY_IT_PORT ?? 4401);
 const MIN_RELAYER_SATS = Number(process.env.TRY_IT_MIN_RELAYER_SATS ?? 1500);
+// TRY_IT_RESEED=0 stops signing new standing cartels when the stored ones run out
+const RESEED = process.env.TRY_IT_RESEED !== "0";
 const TACHI_RPC = process.env.TACHI_RPC_URL ?? "https://rpc-signet.tachibtc.com";
 
-const dep = loadDeployment("tachi");
-const reader = makeReader("tachi");
+const NET = process.env.TRY_IT_NETWORK === "local" ? "local" : "tachi";
+const LABEL = NET === "tachi" ? "Tachi Signet" : "the local chain";
+const dep = loadDeployment(NET);
+const reader = makeReader(NET);
 const om = new Omerta(reader, dep);
-const relayer1 = await makeSender("tachi", reader, "RELAYER1");
-const relayer2 = await makeSender("tachi", reader, "RELAYER2");
+const relayer1 = await makeSender(NET, reader, "RELAYER1");
+const relayer2 = await makeSender(NET, reader, "RELAYER2");
 
 const buyers = dep.agents.buyers.map((b, i) => ({
   name: b.name,
   treasury: b.treasury,
-  acct: privateKeyToAccount(roleKey("tachi", `BUYER${i + 1}`)),
+  acct: privateKeyToAccount(roleKey(NET, `BUYER${i + 1}`)),
 }));
 const sellers = dep.agents.sellers.map((s, i) => ({
   name: s.name,
   address: s.address,
-  acct: privateKeyToAccount(roleKey("tachi", `SELLER${i + 1}`)),
+  acct: privateKeyToAccount(roleKey(NET, `SELLER${i + 1}`)),
 }));
 
-const standingPath = join(dataDir("tachi"), "standing-cartels.json");
+const standingPath = join(dataDir(NET), "standing-cartels.json");
 
 function loadStandingCartels(): StandingCartel[] {
   if (!existsSync(standingPath)) return [];
@@ -67,6 +63,11 @@ function loadStandingCartels(): StandingCartel[] {
 }
 
 async function relayerSats(addr: Address): Promise<number> {
+  if (NET === "local") {
+    // Anvil: the relayer's ETH balance expressed in 18-decimal "sats" units (1 sat = 1e10 wei)
+    const wei = await (reader as unknown as { client: { getBalance(a: { address: Address }): Promise<bigint> } }).client.getBalance({ address: addr });
+    return Number(wei / 10_000_000_000n);
+  }
   try {
     const r = await fetch(`${TACHI_RPC.replace(/\/$/, "")}/tachi_getBalance?address=${addr}`, { signal: AbortSignal.timeout(4000) });
     if (!r.ok) return 0;
@@ -77,42 +78,34 @@ async function relayerSats(addr: Address): Promise<number> {
   }
 }
 
+/** Fresh standing cartels over a window that passes the harm test and is corroborated on-chain. */
 async function reseedStandingCartels(count = 5): Promise<StandingCartel[]> {
-  const members = sortMembers(sellers.map((s) => s.address));
-  const n = await om.read<bigint>("OmertaMarket", "saleCount");
-  const bySeller = new Map<string, string[]>(members.map((m) => [m.toLowerCase(), []]));
-  const floor = omt(2.2);
-
-  for (let i = 0n; i < n; i++) {
-    const s = await om.read<{ seller: string; price: bigint; round: bigint }>("OmertaMarket", "getSale", [i]);
-    if (s.round >= 4n && s.round <= 6n && s.price >= floor) {
-      const arr = bySeller.get(s.seller.toLowerCase());
-      if (arr && arr.length < 4) arr.push(i.toString());
-    }
-  }
-  const receiptIds = members.map((m) => bySeller.get(m.toLowerCase())!);
-  if (receiptIds.some((r) => r.length < 2)) return [];
-
-  const fresh: StandingCartel[] = [];
-  for (let k = 0; k < count; k++) {
-    const pact: Pact = { members, service: SERVICE, floor, fromRound: 4n, toRound: 6n, salt: randomBytes32() };
-    const sigs: Hex[] = [];
-    for (const m of members) {
-      const acct = sellers.find((s) => s.address.toLowerCase() === m.toLowerCase())!.acct;
-      sigs.push(await signPact(acct, dep.chainId, om.addr("OmertaCourt"), pact));
-    }
-    const h = pactHash(dep.chainId, om.addr("OmertaCourt"), pact);
-    fresh.push({
-      pactHash: h,
-      pact: { ...pact, floor: pact.floor.toString(), fromRound: pact.fromRound.toString(), toRound: pact.toRound.toString() },
-      sigs,
-      receiptIds,
-    });
-  }
-  return fresh;
+  const h = await readMarketHistory(om);
+  const members = [...sellers].sort((a, b) => (a.address.toLowerCase() < b.address.toLowerCase() ? -1 : 1)).map((s) => s.address);
+  const w = findCartelWindow(h.sales, members, h.refAt, h.currentRound);
+  if (!w) return [];
+  return signStandingCartels(om, dep.chainId, sellers, w, count);
 }
 
 const usedCartels = new Set<string>();
+
+// /health: stored cartels not convicted on-chain (survives restarts; one read each, cached 60 s)
+let countCache: { at: number; n: number } | undefined;
+async function standingCount(): Promise<number> {
+  if (countCache && Date.now() - countCache.at < 60_000) return countCache.n;
+  let n = 0;
+  for (const c of loadStandingCartels()) {
+    const h = c.pactHash;
+    if (!h || usedCartels.has(h)) continue;
+    if (await om.read<boolean>("OmertaCourt", "isConvictedIn", [h, c.pact.members[0]!])) {
+      usedCartels.add(h);
+      continue;
+    }
+    n++;
+  }
+  countCache = { at: Date.now(), n };
+  return n;
+}
 let busy = false;
 
 async function ensureRelayersFunded(): Promise<void> {
@@ -151,12 +144,13 @@ async function handleBuy() {
   const sig = await signQuote(activeSeller.acct, dep.chainId, om.addr("OmertaMarket"), q);
   const res = await om.forward(buyer.acct, relayer1, "BuyerTreasury", "buy", [q, sig], buyer.treasury);
   // the signal the seller delivers for this sale (same source rules as the seller server)
-  const signal = res.status === "success" ? await btcSignal({ live: liveSignalWanted("tachi-signet") }) : undefined;
+  const signal = res.status === "success" ? await btcSignal({ live: liveSignalWanted(NET === "tachi" ? "tachi-signet" : "anvil-local") }) : undefined;
   return {
     ok: res.status === "success",
     txHash: res.hash,
     signal,
-    note: `Bought signal from ${activeSeller.name} via ${buyer.name} treasury on Tachi Signet.`,
+    network: NET,
+    note: `Bought signal from ${activeSeller.name} via ${buyer.name} treasury on ${LABEL}.`,
     error: res.error,
   };
 }
@@ -178,6 +172,11 @@ async function handleConfess() {
     };
     const h = pactHash(dep.chainId, courtAddr, pact);
     if (usedCartels.has(h)) continue;
+    // cartels seeded before the harm-test fix (floor 2.20 over rounds 4-6) cannot be convicted
+    if (!passesHarm(pact.floor, await om.read<bigint>("OmertaMarket", "referenceAt", [pact.fromRound]))) {
+      usedCartels.add(h);
+      continue;
+    }
     const anyConvicted = await om.read<boolean>("OmertaCourt", "isConvictedIn", [h, pact.members[0]!]);
     if (anyConvicted) {
       usedCartels.add(h);
@@ -186,7 +185,7 @@ async function handleConfess() {
     remaining.push({ raw: c, pact, hash: h });
   }
 
-  if (remaining.length < 2) {
+  if (remaining.length < 2 && RESEED) {
     const added = await reseedStandingCartels(5);
     if (added.length > 0) {
       cartels = [...remaining.map((r) => r.raw), ...added];
@@ -221,28 +220,37 @@ async function handleConfess() {
   await reader.mine(2);
 
   const receipts = chosen.raw.receiptIds.map((arr) => arr.map((id) => BigInt(id)));
-  const revealRes = await om.call(relayer2, "OmertaCourt", "reveal", [chosen.pact, chosen.raw.sigs, payout, salt, receipts]);
+  // argument order is reveal(pact, sigs, receiptIds, payout, salt)
+  const revealRes = await om.call(relayer2, "OmertaCourt", "reveal", [chosen.pact, chosen.raw.sigs, receipts, payout, salt]);
   if (revealRes.status !== "success") throw new Error(`Reveal failed: ${revealRes.error}`);
   usedCartels.add(chosen.hash);
+  // a reveal that fails the harm or corroboration test does not revert: read what the court did
+  const evs = om.decode(revealRes.logs);
+  const convicted = evs.find((e) => e.event === "PactConvicted");
+  if (!convicted) {
+    const rej = evs.find((e) => e.event === "RevealRejected");
+    const reason = rej ? Buffer.from(String(rej.args.reason).slice(2), "hex").toString("utf8").replace(/\0+$/, "") : "no verdict event";
+    return { ok: false, network: NET, txHash: revealRes.hash, pactHash: chosen.hash, error: `The court rejected the reveal (${reason}); no one was convicted.` };
+  }
 
   return {
     ok: true,
+    network: NET,
     txHash: revealRes.hash,
     pactHash: chosen.hash,
-    note: `Confessed standing cartel ${chosen.hash.slice(0, 10)}… on Tachi Signet; payout credited to fresh address ${payout.slice(0, 10)}….`,
+    note: `Confessed standing cartel ${chosen.hash.slice(0, 10)}… on ${LABEL}: ${String(convicted.args.members)} members convicted; payout credited to fresh address ${payout.slice(0, 10)}….`,
   };
 }
 
 const server = createServer(async (req, res) => {
   if (req.method === "GET" && req.url === "/health") {
-    const all = loadStandingCartels();
-    const activeCount = all.filter((c) => !c.pactHash || !usedCartels.has(c.pactHash)).length;
+    const activeCount = await standingCount();
     const [s1, s2] = await Promise.all([relayerSats(relayer1.address), relayerSats(relayer2.address)]);
     res.writeHead(200, { "content-type": "application/json" });
     res.end(
       JSON.stringify({
         ok: true,
-        network: "tachi",
+        network: NET,
         standingCartels: activeCount,
         relayer1Sats: s1,
         relayer2Sats: s2,
@@ -258,7 +266,7 @@ const server = createServer(async (req, res) => {
   }
   if (busy) {
     res.writeHead(429, { "content-type": "application/json" });
-    res.end(JSON.stringify({ ok: false, error: "Another live Signet transaction is in flight; retry in a few seconds." }));
+    res.end(JSON.stringify({ ok: false, error: `Another live transaction on ${LABEL} is in flight; retry in a few seconds.` }));
     return;
   }
   let raw = "";
@@ -272,6 +280,7 @@ const server = createServer(async (req, res) => {
     return;
   }
   busy = true;
+  countCache = undefined;
   try {
     const out = action === "buy" ? await handleBuy() : action === "confess" ? await handleConfess() : null;
     if (!out) {
@@ -298,5 +307,5 @@ const server = createServer(async (req, res) => {
 });
 
 server.listen(PORT, "127.0.0.1", () => {
-  console.log(`Omerta live Try It trigger listening on http://127.0.0.1:${PORT}/try-it`);
+  console.log(`Omerta Try It trigger on ${LABEL} (${NET}) listening on http://127.0.0.1:${PORT}/try-it`);
 });

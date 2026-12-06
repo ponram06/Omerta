@@ -16,7 +16,9 @@
     "tachi:demo": "tsx src/tachi-demo.ts",
     "tachi:guard": "tsx src/tachi-guard.ts",
     "tachi:drills": "tsx src/tachi-drills.ts",
-    "try-it": "tsx src/try-it-server.ts"
+    "try-it": "tsx src/try-it-server.ts",
+    "try-it:local-world": "tsx src/try-it-local-world.ts",
+    "try-it:seed": "tsx src/seed-standing-cartels.ts"
   },
   "dependencies": {
     "@omerta/core": "workspace:*",
