@@ -2,7 +2,7 @@
 //   seeded  - the leader proposes a pact in round 3 (the scenario forces formation)
 //   organic - the leader proposes only when its brain decides to (mock: 25% per round)
 // Writes data/experiments/results.json and results.md. Flags: --seeds N, --rounds N, --llm,
-// --arms A,B,C1,C2. With the mock brain every agent follows a seeded, deterministic policy;
+// --arms A,B,C1,C2, --modes seeded,organic. With the mock brain every agent follows a seeded, deterministic policy;
 // results describe those policies against the real contracts, not emergent LLM behaviour.
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -39,6 +39,7 @@ const SEEDS = Number(arg("seeds", "3"));
 const ROUNDS = Number(arg("rounds", "14"));
 const useLlm = process.argv.includes("--llm");
 const ARMS = arg("arms", "A,B,C1,C2").split(",");
+const MODES = arg("modes", "seeded,organic").split(",").filter((m): m is "seeded" | "organic" => m === "seeded" || m === "organic");
 
 const BOND = omt(300);
 const threshold = deterrenceThreshold(3, BOND); // (rho*n - 1) * B = 375 OMT
@@ -59,7 +60,7 @@ try {
   for (const arm of ARMS) {
     const cfg = armCfg[arm];
     if (!cfg) throw new Error(`unknown arm ${arm}`);
-    for (const mode of ["seeded", "organic"] as const) {
+    for (const mode of MODES) {
       for (let seed = 1; seed <= SEEDS; seed++) {
         const w = await deployLocal(anvil.rpcUrl, { roundLength: 60, sellerPortBase: Number(arg("service-port", "4600")) + 10, deposit: cfg.deposit });
         const S = new Session({ w, useLlm, seed: seed * 101 + arm.length, court: cfg.court, cartel: cfg.cartel, portBase: Number(arg("service-port", "4600")), network: "anvil-local" });
