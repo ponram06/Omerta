@@ -1,7 +1,7 @@
 # Handover: fixes of 6 Dec
 
 Branch `fixes-6dec` on https://github.com/mithileshofficial06/omerta-fixes, based on `main` at `f210322`.
-22 commits, one per fix, plus the handover updates. No contract, mechanism parameter or gas-design change. Nothing was sent to Tachi Signet;
+26 commits, one per fix, plus the handover updates. No contract, mechanism parameter or gas-design change. Nothing was sent to Tachi Signet;
 the only Signet calls were read-only (`tachi_txStatus` for the /verify re-check).
 
 Labels used below: **local chain** = Anvil 31337 on the dev laptop; **Tachi Signet** = chainId 1413695561.
@@ -33,6 +33,10 @@ Labels used below: **local chain** = Anvil 31337 on the dev laptop; **Tachi Sign
 | `85b9279` | Landing page: "Proof on Tachi Signet" strip (Run 1 sales, commit, reveal, payout, refund, /verify), three more Tachi cards (no eth_getLogs, L1 anchoring, agents never hold sats), a measured court-off vs court-on headline, and the FAQ answer on LLM agents. |
 | `341bfab` | Hero chapter dots no longer run off a 390 px screen when a run has many key moments. |
 | `295b074` | README opens with a 60-second path for judges: the three Run 1 steps, /verify, and what was built for Tachi. |
+| `427bc51` | `tachi:llm-run`: a live run with three fresh LLM sellers where nothing forces the confession (the fallback never proposes or confesses; the scenario proposes one pact). Stops at the first conviction; writes `data/<network>/llm-run.json`. Fresh sellers keep Try It's SELLER1-3 from being convicted (Try It Buy needs one unconvicted seller). Needs `--yes` on Tachi. |
+| `c0dcda4` | `pnpm snapshot` and `/api/snapshot` keep the bundled experiment tables when the server has no data file for them (they went blank otherwise), and carry the LLM run summary. |
+| `f6bd1c0` | The landing proof strip switches to the Signet LLM run (the model's name, its rationale, commit/reveal/payout txs, /verify) when the snapshot holds one where a model confessed; otherwise it shows Run 1. |
+| `06f8b5e` | `scripts/server-finish.sh`: every server step below in one command. |
 
 ## Test results (measured on 6 Dec)
 
@@ -79,6 +83,12 @@ gemini-2.5-flash, gemini-flash-lite). Example rationale (qwen): "I will report t
 payout, which yields a net profit of 175 OMT compared to the -500 OMT loss if another member reports me first."
 Fewer pacts formed once the payoffs were visible. Ten runs per condition is a small sample: counts, not rates.
 
+### tachi:llm-run on the local chain (LLM, 6 Dec)
+`pnpm --filter @omerta/orchestrator tachi:llm-run -- --network local --warmup 4 --rounds 10`, twice, on a fresh local
+deployment. Both runs ended in a model's own confession and a conviction: qwen3.8-27b in round 9 of the first,
+gpt-oss-20b in round 17 of the second ("Reporting the pact maximizes profit by securing a 630 payout, netting 330 after
+bond loss..."). Pact joins succeeded once the fresh sellers approve the cartel contract. Not run on Tachi Signet.
+
 ### Try It against the local chain (scripted), through the site UI
 - Buy: mined; signal served with `source: synthetic` (local chain never uses CoinGecko).
 - Confess: mined, 3 members convicted, payout credited to a fresh address; the conviction appeared on /court
@@ -108,27 +118,35 @@ git checkout main && git merge --ff-only fixes-6dec
 ```
 
 ## Server steps after the merge
-1. Merge as above, then rebuild and redeploy: `pnpm install`, `pnpm abis` (no contract change, harmless),
-   `pnpm dashboard:build`, restart the site, the indexer and the try-it server.
-2. Confirm the try-it trigger: `curl http://127.0.0.1:4401/health` must show `"network":"tachi"`,
-   `"standingCartels"` > 0 and `"paused":false`. If it is 0, run `TRY_IT_NETWORK=tachi pnpm --filter @omerta/orchestrator try-it:seed` (read-only on the chain, signs
-   pacts off-chain), or leave re-seeding on.
-3. Rerun the LLM agents on Tachi Signet **from the server only** (keys stay there), e.g.
-   `pnpm experiment -- --llm --arms B --modes seeded --seeds 1 --rounds 12` with the Tachi network settings used
-   for Run 2. On the local chain, 5 of 10 runs ended in a model's own confession after `28a5fb2`; one Signet seed may
-   not, so check `llmConfessions` in the result and run another seed if it is 0. Top up RELAYER1 first.
-4. Re-snapshot that run as Run 2: `pnpm snapshot -- --network tachi`, then rebuild the dashboard. This also replaces
-   the bundled LLM table with the server's `data/experiments/llm-results.json`; if the Signet run is not done, keep the
-   bundled one (it is the 6 Dec local after run).
-5. nginx: confirm `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` on the site. The Try It rate
+**Correction to the earlier version of this file:** `pnpm experiment` only ever runs on a local Anvil chain (it deploys
+its own), and `pnpm tachi:demo` calls the confession itself, so neither can show a model choosing to confess on Signet.
+Use `tachi:llm-run`, which `scripts/server-finish.sh` runs for you.
+
+1. Merge (commands above), then on the server, from the repo root:
+   ```
+   bash scripts/server-finish.sh --skip-pull
+   ```
+   This sends no transaction: install, build, restart (`RESTART_CMD`, or `pm2 restart all` if pm2 exists, or it asks
+   you), checks Try It `/health` (re-signs standing cartels off-chain if there are none), and prints relayer balances
+   (`pnpm tachi:check`, read-only).
+2. Top up RELAYER1 (`0x837651cbae11b20e20367993d1fe6a0d46679628`, 186 sats on 5 Dec) and check RELAYER2 and DEPLOYER
+   in the step-1 output.
+3. The live LLM run, which **sends transactions** on Tachi Signet:
+   ```
+   TRYIT_STOP_CMD="pm2 stop <try-it name>" TRYIT_START_CMD="pm2 start <try-it name>"      bash scripts/server-finish.sh --skip-pull --yes
+   ```
+   It registers three fresh LLM sellers (deployer mints them test OMT; relayers pay the rest), plays rounds until a
+   model confesses (up to 2 attempts x 10 rounds), waits for the indexer to see the verdict, snapshots, rebuilds,
+   restarts, and prints the model, its rationale, the explorer links and the /verify link. Stopping the try-it server
+   during the run keeps the two processes from sending with the same relayer key at once. If nobody confessed, it says
+   so; nothing is forced. Run it again to retry.
+4. nginx: confirm `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` on the site. The Try It rate
    limit uses the last X-Forwarded-For entry; without it every visitor shares one bucket.
-6. Confirm pm2 or systemd restarts the site, the indexer and the try-it server on crash and on reboot.
-7. Watch relayer balances. Try It pauses itself below `TRY_IT_MIN_RELAYER_SATS` (default 1500 sats). On 5 Dec,
-   RELAYER1 had 186 sats.
-8. Check `test_gas_worstCaseReveal_5members_4receipts` with the deploy-time Foundry version (see "Known failure").
+5. Confirm pm2 or systemd restarts the site, the indexer and the try-it server on crash and on reboot.
+6. Check `test_gas_worstCaseReveal_5members_4receipts` with the deploy-time Foundry version (see "Known failure").
 
 ## Not done, and why
 - No Tachi Signet run of the LLM agents and no Run 2 re-snapshot: both send transactions, which this work must not do.
-- No model confession on Tachi Signet yet: on the local chain there are now 5 (see above); Signet needs the server run.
+- No model confession on Tachi Signet yet: on the local chain there are 5 in the sweep and 2 of 2 with `tachi:llm-run`; Signet needs step 3 on the server.
 - The gas test failure above is unresolved: it needs a decision on the Foundry version or the margin, and contracts were out of scope.
 - The Try It heading says "Tachi Signet" until the first result arrives, because the panel only learns the network from a result. Production is always Tachi, so this only shows in local testing.

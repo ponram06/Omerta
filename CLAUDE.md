@@ -24,6 +24,7 @@ Anonymous leniency program for AI agent cartels, enforced on Bitcoin Signet thro
 - Dashboard: `pnpm dashboard` (localhost:3000; reads indexer 127.0.0.1:4400, else data/ files, else bundled public/demo-snapshot.json), `pnpm dashboard:build`. Pages: / (landing), /dashboard, /court, /agents, /experiment, /protocol; WebGL stage + CSS-3D fallback (PROGRESS D26).
 - Tachi: `pnpm tachi:simulate` and `pnpm tachi:check` are read-only; `pnpm keys` writes keys to .env (prints public data only); `pnpm tachi:deploy -- --yes` and `pnpm tachi:demo` SEND transactions (never run them without the user's go-ahead).
 - Try It on Anvil: `pnpm --filter @omerta/orchestrator try-it:local-world`, then `TRY_IT_NETWORK=local pnpm --filter @omerta/orchestrator try-it` (env: TRY_IT_RESEED=0, TRY_IT_MIN_RELAYER_SATS); `try-it:seed` signs standing cartels off-chain.
+- Live LLM run where nothing forces the confession: `pnpm --filter @omerta/orchestrator tachi:llm-run -- --yes` (SENDS txs on Tachi; `--network local` to test after `pnpm local`). `pnpm experiment` runs only on Anvil; `tachi:demo` forces its confession. Server after a merge: `bash scripts/server-finish.sh` (no txs) / `--yes` (adds the live LLM run).
 - `pnpm snapshot` (`-- --network tachi`): bundle the latest run into apps/dashboard/public/demo-snapshot.json for static deploys.
 - Handover: `next-steps/00-START-HERE.md` (steps 01-09 to submission).
 - `pnpm zip`: dist/omerta-handover.zip without .env/node_modules/out/cache/.next/data.

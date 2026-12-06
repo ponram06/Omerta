@@ -1,5 +1,12 @@
 # Omertà: progress
 
+## 6 Dec (Block 3): one-command server finish (local only; nothing sent to Signet)
+`tachi:llm-run` (fresh LLM sellers, nothing forces the confession) passed 2 of 2 on the local chain (qwen3, gpt-oss-20b
+confessed). `scripts/server-finish.sh` runs every post-merge server step; `--yes` adds the live Signet run. Snapshot keeps
+bundled experiment tables; the landing proof strip switches to the Signet LLM run when one exists. Correction recorded in
+HANDOVER-6dec.md: `pnpm experiment` is Anvil-only and `tachi:demo` forces its confession. Next: owner merges, then
+`bash scripts/server-finish.sh --skip-pull`, top up RELAYER1, then `--yes`.
+
 ## 6 Dec (later): LLM confessions and judge-facing pages (local only; nothing sent to Signet)
 Sellers now see their payoff per outcome (report first / reported by another / nobody reports) and dead LLM models are
 dropped. Local chain, LLM, B+C1 seeded x5 seeds, 12 rounds: LLM confessions 0 -> 5, fallback turns 45/325 -> 11/317,
