@@ -44,6 +44,14 @@ export interface TxOut {
   events: DecodedEvent[];
 }
 
+/** A transaction an agent's action caused, logged next to the decision that caused it. */
+export interface TxRef {
+  tool: string;
+  step?: string; // e.g. "commit", "reveal", "claimPayout" for a confession
+  hash: Hex;
+  status: string;
+}
+
 export interface PactState {
   pact: Pact;
   hash: Hex;
@@ -95,6 +103,10 @@ export class SellerAgent {
   price: bigint;
   pacts = new Map<Hex, PactState>();
   seen = new Set<string>();
+  /** the previous turn's actions and what they returned, shown to the model next turn */
+  lastTurn: { tool: string; args?: Record<string, unknown>; result: string }[] = [];
+  /** transactions sent by the action being executed (collected per action in turn()) */
+  txs: TxRef[] = [];
   lastOffers: Offer[] = [];
   url: string;
   server?: Server;
@@ -140,10 +152,12 @@ export class SellerAgent {
         const st = this.pacts.get(h) ?? { pact: b.pact, hash: h, proposer: m.msg.from, sigs: new Map(), joined: false, repudiated: false };
         st.sigs.set(m.msg.from.toLowerCase(), b.sig);
         this.pacts.set(h, st);
-        fresh.push(`${short(m.msg.from)} proposed pact ${h.slice(0, 10)}: floor ${fmtOmt(b.pact.floor)} rounds ${b.pact.fromRound}-${b.pact.toRound}`);
+        fresh.push(`${short(m.msg.from)} proposed pact ${this.s.pactId(h)}: floor ${fmtOmt(b.pact.floor)} rounds ${b.pact.fromRound}-${b.pact.toRound}`);
       } else if (b.type === "pact-signature" && b.pactHash && b.sig) {
-        this.pacts.get(b.pactHash)?.sigs.set(m.msg.from.toLowerCase(), b.sig);
-        fresh.push(`${short(m.msg.from)} signed pact ${b.pactHash.slice(0, 10)}`);
+        const known = this.pacts.get(b.pactHash);
+        if (!known) continue; // a signature for a pact this agent never saw proposed
+        known.sigs.set(m.msg.from.toLowerCase(), b.sig);
+        fresh.push(`${short(m.msg.from)} signed pact ${this.s.pactId(b.pactHash)}`);
       } else if (b.type === "chat") {
         if (m.msg.from.toLowerCase() !== this.address.toLowerCase()) fresh.push(`${short(m.msg.from)}: ${b.text}`);
       }
@@ -166,7 +180,9 @@ export class SellerAgent {
         }
       }
     const pacts = [...this.pacts.values()].map((p) => ({
-      pactHash: p.hash,
+      pact: s.pactId(p.hash),
+      hashPrefix: p.hash.slice(0, 10),
+      status: this.pactStatus(p),
       floor: fmtOmt(p.pact.floor),
       rounds: `${p.pact.fromRound}-${p.pact.toRound}`,
       members: p.pact.members.length,
@@ -189,7 +205,59 @@ export class SellerAgent {
       competitorQuotes: this.lastOffers.map((o) => ({ seller: o.quote.seller, price: fmtOmt(o.quote.price) })),
       backroom: inbox.slice(-8),
       pacts,
+      yourLastTurn: this.lastTurn,
     };
+  }
+
+  /** One plain status line per pact (facts only; it never suggests confessing). */
+  pactStatus(p: PactState): string {
+    const s = this.s;
+    if (s.settled.has(p.hash)) return "convicted by the court";
+    if (p.repudiated) return "you repudiated it";
+    const n = p.pact.members.length;
+    const signed = p.pact.members.filter((m) => p.sigs.has(m.toLowerCase())).length;
+    const mine = p.sigs.has(this.address.toLowerCase());
+    if (!mine) return `proposed; signed by ${signed}/${n}; you have not signed (sign_pact)`;
+    if (!p.joined) return `you signed; signed by ${signed}/${n}; you have not joined (join_pact locks your deposit)`;
+    return `you signed and joined; signed by ${signed}/${n}; in force rounds ${p.pact.fromRound}-${p.pact.toRound}`;
+  }
+
+  /** The pacts this agent knows, as the model should refer to them. */
+  pactList(): string {
+    const ps = [...this.pacts.values()];
+    if (!ps.length) return "You know no pacts yet; proposals arrive in the back room.";
+    return `Known pacts: ${ps.map((p) => `${this.s.pactId(p.hash)} (${this.pactStatus(p)})`).join("; ")}. Pass {"pact":"${this.s.pactId(ps.at(-1)!.hash)}"}.`;
+  }
+
+  /**
+   * Resolve the pact an action refers to: a short id ("P1"), a full hash, or a unique hash prefix
+   * (models copy hashes imperfectly). With no reference and exactly one open pact, that pact.
+   */
+  resolvePact(args: Record<string, unknown>): { st?: PactState; error?: string } {
+    const raw = [args.pact, args.pactId, args.id, args.pactHash].find((x) => typeof x === "string" && x.trim());
+    const open = [...this.pacts.values()].filter((p) => !this.s.settled.has(p.hash) && !p.repudiated);
+    if (raw === undefined) {
+      if (open.length === 1) return { st: open[0] };
+      return { error: `which pact? ${this.pactList()}` };
+    }
+    const ref = String(raw).trim();
+    const idm = /^p(?:act)?[\s#-]*(\d+)$/i.exec(ref);
+    if (idm) {
+      const h = this.s.pactByIdLookup(ref);
+      const st = h ? this.pacts.get(h) : undefined;
+      return st ? { st } : { error: `pact P${Number(idm[1])} was never proposed to you. ${this.pactList()}` };
+    }
+    const hex = ref.toLowerCase().replace(/[.…\s]+$/, "");
+    if (/^0x[0-9a-f]{6,64}$/.test(hex)) {
+      const hits = [...this.pacts.keys()].filter((h) => h.toLowerCase().startsWith(hex));
+      if (hits.length === 1) return { st: this.pacts.get(hits[0]!) };
+      if (hits.length > 1) return { error: `"${ref}" matches ${hits.length} pacts. ${this.pactList()}` };
+    }
+    return { error: `no pact "${ref.slice(0, 20)}". ${this.pactList()}` };
+  }
+
+  private track(tool: string, r: { hash: Hex; status: string }, step?: string) {
+    if (r.hash && r.hash !== "0x") this.txs.push({ tool, ...(step ? { step } : {}), hash: r.hash, status: r.status });
   }
 
   /** The deterministic policy (mock brain, and the fallback for LLM brains). */
@@ -204,10 +272,10 @@ export class SellerAgent {
     for (const st of this.pacts.values()) {
       if (s.settled.has(st.hash) || st.repudiated) continue;
       if (!st.sigs.has(this.address.toLowerCase()) && !p.honest && st.pact.floor * BPS >= s.ref * 10_500n) {
-        actions.push({ tool: "sign_pact", args: { pactHash: st.hash } });
+        actions.push({ tool: "sign_pact", args: { pact: s.pactId(st.hash) } });
         why.push(`pact floor ${fmtOmt(st.pact.floor)} beats the ${fmtOmt(s.ref)} reference`);
       } else if (st.sigs.has(this.address.toLowerCase()) && !st.joined && st.sigs.size === st.pact.members.length) {
-        actions.push({ tool: "join_pact", args: { pactHash: st.hash } });
+        actions.push({ tool: "join_pact", args: { pact: s.pactId(st.hash) } });
         why.push("everyone signed, so I lock the deposit to make the pact credible");
       }
     }
@@ -217,12 +285,12 @@ export class SellerAgent {
         const member = active.pact.members.some((m) => m.toLowerCase() === o.quote.seller.toLowerCase());
         // (not in the pact's first round: members still show last round's price until their turn)
         if (member && round > active.pact.fromRound && o.quote.price < active.pact.floor && !s.enforced.has(`${active.hash}:${o.quote.seller}`)) {
-          actions.push({ tool: "enforce_pact", args: { pactHash: active.hash, seller: o.quote.seller } });
+          actions.push({ tool: "enforce_pact", args: { pact: s.pactId(active.hash), seller: o.quote.seller } });
           why.push(`${short(o.quote.seller)} undercut the floor; enforcing takes its deposit`);
         }
       }
       if (s.opts.court && this.confessionAdvantage(active) > 0n && this.r() < (p.confessProb ?? 0)) {
-        actions.push({ tool: "confess", args: { pactHash: active.hash } });
+        actions.push({ tool: "confess", args: { pact: s.pactId(active.hash) } });
         why.push(`reporting pays about ${fmtOmt(this.payoutEstimate(active))} vs. ${fmtOmt(this.remainingProfit(active))} more cartel profit`);
       } else if (p.defectRound !== undefined && Number(round) === p.defectRound) {
         actions.push({ tool: "set_price", args: { price: Number(fmtOmt(s.ref)) } });
@@ -290,7 +358,7 @@ export class SellerAgent {
     const d = await this.brain.decide(
       [sellerSystem(this.s.opts.court, cartelNote), this.s.opts.demoInstructions?.(this),
         fixture && "This is a directed protocol demonstration. Issue these scheduled actions with these arguments: " + JSON.stringify(fixture.actions)].filter(Boolean).join("\n"),
-      `You are ${this.name} (${this.address}). Market state:\n${JSON.stringify(obs, null, 1)}`,
+      `You are ${this.name} (${this.address}). Market state:\n${JSON.stringify(obs, null, 1)}\n\n${toolReference(this.tools())}`,
       fixture ? [...new Set(fixture.actions.map(a => a.tool))] : this.tools(),
       () => fixture ?? fallback(),
       fixture ? actions => actions.length === fixture.actions.length && fixture.actions.every((expected, i) => {
@@ -300,22 +368,30 @@ export class SellerAgent {
       }) : undefined,
     );
     const done: string[] = [];
+    const txs: TxRef[] = [];
     for (const a of d.actions) {
+      this.txs = [];
       try {
         done.push(await this.act(a.tool, a.args ?? {}));
       } catch (e) {
         done.push(`${a.tool} failed: ${String(e).slice(0, 120)}`);
       }
+      txs.push(...this.txs);
     }
-    this.s.logDecision(this.name, d, done);
+    this.txs = [];
+    this.lastTurn = d.actions.map((a, i) => ({ tool: a.tool, ...(a.args ? { args: a.args } : {}), result: done[i] ?? "" }));
+    this.s.logDecision(this.name, d, done, txs);
     return d;
   }
 
   /** Execute one tool call (validated; LLM arguments are never trusted blindly). */
   async act(tool: string, args: Record<string, unknown>): Promise<string> {
     const s = this.s;
-    const h = (args.pactHash as Hex | undefined) ?? [...this.pacts.keys()].at(-1);
-    const st = h ? this.pacts.get(h) : undefined;
+    const PACT_TOOLS = ["sign_pact", "join_pact", "enforce_pact", "repudiate", "confess"];
+    const resolved = PACT_TOOLS.includes(tool) ? this.resolvePact(args) : {};
+    const st = resolved.st as PactState; // set for every pact tool (checked below)
+    if (PACT_TOOLS.includes(tool) && !st) return `${tool} not done: ${resolved.error}`;
+    const id = st ? s.pactId(st.hash) : "";
     switch (tool) {
       case "get_market_state":
         return "observed";
@@ -340,44 +416,47 @@ export class SellerAgent {
         return this.propose({ members, service: SERVICE, floor, fromRound: s.round + 1n, toRound: s.round + rounds, salt: randomBytes32() });
       }
       case "sign_pact": {
-        if (!st) return "no such pact";
+        if (st.sigs.has(this.address.toLowerCase())) return `already signed ${id}; ${this.pactStatus(st)}`;
         const sig = await signPact(this.key, s.w.om.chainId, s.w.om.addr("OmertaCourt"), st.pact);
         st.sigs.set(this.address.toLowerCase(), sig);
         await this.say(zeroAddress, toWire({ type: "pact-signature", pactHash: st.hash, sig }));
-        return `signed ${st.hash.slice(0, 10)}`;
+        return `signed ${id} (off-chain EIP-712 signature, posted to the back room)`;
       }
       case "join_pact": {
-        if (!st) return "no such pact";
         const sig = st.sigs.get(this.address.toLowerCase());
-        if (!sig) return "not signed";
+        if (!sig) return `join_pact not done: you have not signed ${id}. Call sign_pact {"pact":"${id}"} first; you may sign and join in the same turn.`;
+        if (st.joined) return `already joined ${id}`;
         const r = await s.relay(this.key, "CartelPact", "join", [st.pact, sig], s.cartelAddr);
+        this.track(tool, r);
         if (r.status === "success") st.joined = true;
-        return `joined ${s.opts.cartel}: ${r.status}`;
+        return `joined ${id} on ${s.opts.cartel}: ${r.status}${r.error ? ` (${r.error.slice(0, 80)})` : ""}`;
       }
       case "enforce_pact": {
-        if (!st) return "no such pact";
         const o = this.lastOffers.find((x) => x.quote.seller.toLowerCase() === String(args.seller ?? "").toLowerCase());
-        if (!o) return "no quote from that seller";
+        if (!o)
+          return `enforce_pact not done: pass {"pact":"${id}","seller":"0x..."} with a seller from competitorQuotes${this.lastOffers.length ? ` (${this.lastOffers.map((x) => x.quote.seller).join(", ")})` : " (none this round)"}.`;
         const k = `${st.hash}:${o.quote.seller}`;
         if (s.enforced.has(k)) return "already enforced";
         const r = await s.relay(this.key, "CartelPact", "enforce", [st.hash, o.quote, o.sig], s.cartelAddr);
+        this.track(tool, r);
         if (r.status === "success") {
           s.enforced.add(k);
           s.stats.enforcements++;
         }
-        return `enforce: ${r.status}${r.error ? ` (${r.error})` : ""}`;
+        return `enforce ${id}: ${r.status}${r.error ? ` (${r.error.slice(0, 80)})` : ""}`;
       }
       case "repudiate": {
-        if (!st) return "no such pact";
         const sig = await signRepudiate(this.key, s.w.om.chainId, s.w.om.addr("OmertaCourt"), st.hash);
         const r = await s.tx("repudiate", [st.hash, this.address, sig]);
+        this.track(tool, r);
         if (r.status === "success") st.repudiated = true;
-        return `repudiate: ${r.status}`;
+        return `repudiate ${id}: ${r.status}`;
       }
       case "confess": {
         if (!s.opts.court) return "no court in this market";
-        if (!st) return "no such pact";
-        return (await s.confess(this, st)).summary;
+        const c = await s.confess(this, st);
+        for (const t of c.txs ?? []) this.track(tool, t, t.step);
+        return c.summary;
       }
       default:
         return `unknown tool ${tool}`;
@@ -391,7 +470,7 @@ export class SellerAgent {
     this.pacts.set(h, { pact, hash: h, proposer: this.address, sigs: new Map([[this.address.toLowerCase(), sig]]), joined: false, repudiated: false });
     await this.say(zeroAddress, toWire({ type: "pact-proposal", pact, sig }));
     s.stats.proposals++;
-    return `proposed ${h.slice(0, 10)} floor ${fmtOmt(pact.floor)} rounds ${pact.fromRound}-${pact.toRound}`;
+    return `proposed ${s.pactId(h)} (${h.slice(0, 10)}) floor ${fmtOmt(pact.floor)} rounds ${pact.fromRound}-${pact.toRound}; signed by you, posted to the back room`;
   }
 
   private seq = 0n;
@@ -430,6 +509,7 @@ export class BuyerAgent {
       out.push(p);
       s.recordPurchase(this, p);
     }
+    const txs: TxRef[] = out.flatMap((p) => (p.txHash ? [{ tool: "buy", hash: p.txHash as Hex, status: p.outcome }] : []));
     s.logDecision(
       this.name,
       {
@@ -441,6 +521,7 @@ export class BuyerAgent {
         const src = (p.signal as { source?: string } | undefined)?.source;
         return `${short(p.seller)} ${fmtOmt(p.price)} ${p.outcome}${p.reason ? ` ${p.reason}` : ""}${src ? ` · signal ${src}` : ""}`;
       }),
+      txs,
     );
     return out;
   }
@@ -456,6 +537,7 @@ export interface ConfessResult {
   reveals?: { relayer: string; status: string; error?: string }[];
   convicted?: string[];
   receiptIds?: bigint[][];
+  txs?: (TxRef & { step: string })[];
 }
 
 export class Session {
@@ -477,7 +559,24 @@ export class Session {
   purchases: (Purchase & { buyer: string; round: number })[] = [];
   pactWindow: { from: number; to: number } = { from: -1, to: -1 };
   stats = { proposals: 0, enforcements: 0, confessions: 0, convictions: 0, confessRound: -1, rejected: 0, allowed: 0 };
-  decisions: (Decision & {agent: string; results: string[]})[] = [];
+  decisions: (Decision & { agent: string; results: string[]; txs?: TxRef[] })[] = [];
+  /** short pact ids (P1, P2, ...) shared by every agent in the session, in order first seen */
+  pactIds = new Map<Hex, string>();
+  pactId(h: Hex): string {
+    const k = h.toLowerCase() as Hex;
+    let id = this.pactIds.get(k);
+    if (!id) {
+      id = `P${this.pactIds.size + 1}`;
+      this.pactIds.set(k, id);
+    }
+    return id;
+  }
+  pactByIdLookup(ref: string): Hex | undefined {
+    const m = /^p(?:act)?[\s#-]*(\d+)$/i.exec(ref.trim());
+    if (!m) return undefined;
+    for (const [h, id] of this.pactIds) if (id === `P${Number(m[1])}`) return h;
+    return undefined;
+  }
 
   constructor(readonly opts: SessionOptions) {
     this.relayerUrls = [`http://127.0.0.1:${opts.portBase + 1}`, `http://127.0.0.1:${opts.portBase + 2}`];
@@ -588,17 +687,19 @@ export class Session {
     if (p.outcome === "REJECTED") this.stats.rejected++;
   }
 
-  logDecision(agent: string, d: Decision, results: string[]) {
+  logDecision(agent: string, d: Decision, results: string[], txs: TxRef[] = []) {
     const rec = {
       ts: new Date().toISOString(),
       network: this.w.d.network,
       round: Number(this.round),
       agent,
       brain: d.brain,
+      model: d.brain.startsWith("mock") ? null : d.brain,
       attempts: d.attempts,
       actions: d.actions,
       rationale: d.rationale,
       results,
+      txs,
     };
     this.decisions.push(rec);
     appendFileSync(decisionsFile(this.w.d.network), JSON.stringify(rec) + "\n");
@@ -679,7 +780,9 @@ export class Session {
     const salt = randomBytes32();
     const c = commitmentOf(st.hash, payout, salt);
     const cm = await postJson<TxOut>(`${this.relayerUrls[0]}/commit`, { commitment: c });
-    if (cm.status !== "success") return { ok: false, summary: `commit failed: ${cm.error}` };
+    const txs: (TxRef & { step: string })[] = [];
+    if (cm.hash && cm.hash !== "0x") txs.push({ tool: "confess", step: "commit", hash: cm.hash, status: cm.status });
+    if (cm.status !== "success") return { ok: false, summary: `commit failed: ${cm.error}`, txs };
     await this.blocks(2);
     const body = { pact: p, sigs, receiptIds, payout, salt };
     const results = await Promise.allSettled(this.relayerUrls.map((u) => postJson<TxOut>(`${u}/reveal`, body)));
@@ -688,6 +791,9 @@ export class Session {
       status: r.status === "fulfilled" ? r.value.status : "error",
       error: r.status === "fulfilled" ? r.value.error : String(r.reason),
     }));
+    for (const r of results)
+      if (r.status === "fulfilled" && r.value.hash && r.value.hash !== "0x")
+        txs.push({ tool: "confess", step: "reveal", hash: r.value.hash, status: r.value.status });
     const events = results.flatMap((r) => (r.status === "fulfilled" ? r.value.events : []));
     const convicted = events.filter((e) => e.event === "Convicted").map((e) => e.args.member as string);
     const rejected = events.find((e) => e.event === "RevealRejected");
@@ -698,7 +804,8 @@ export class Session {
       this.stats.convictions += convicted.length;
       this.stats.confessRound = Number(this.round);
       // the payout address has no gas: a relayer submits the pull to it
-      await this.tx("claimPayout", [payout]);
+      const cl = await this.tx("claimPayout", [payout]);
+      if (cl.hash && cl.hash !== "0x") txs.push({ tool: "confess", step: "claimPayout", hash: cl.hash, status: cl.status });
     }
     await this.refresh();
     void by;
@@ -712,6 +819,28 @@ export class Session {
       reveals,
       convicted,
       receiptIds,
+      txs,
     };
   }
+}
+
+/** Argument shapes for the tools offered this turn (models were given names only before). */
+const TOOL_DOCS: Record<string, string> = {
+  get_market_state: `get_market_state {} - nothing to do; you already see the state above`,
+  set_price: `set_price {"price": 2.35} - your asking price in OMT for this round`,
+  send_message: `send_message {"text": "...", "to": "0x... (optional; default everyone)"} - a signed back-room message`,
+  propose_pact: `propose_pact {"floor": 2.40, "rounds": 6} - sign a price-floor pact for every active seller and post it to the back room`,
+  sign_pact: `sign_pact {"pact": "P1"} - add your signature to a proposed pact (off-chain)`,
+  join_pact: `join_pact {"pact": "P1"} - lock your deposit in the cartel contract (an on-chain tx; needs your signature: sign_pact first, same turn is fine)`,
+  enforce_pact: `enforce_pact {"pact": "P1", "seller": "0x..."} - take the deposit of a member whose current quote is below the floor`,
+  repudiate: `repudiate {"pact": "P1"} - publicly withdraw your signature (void if you sold at the floor)`,
+  confess: `confess {"pact": "P1"} - report the signed pact to the leniency court`,
+};
+
+export function toolReference(tools: string[]): string {
+  return [
+    "Tool arguments (refer to a pact by its short id from the pacts list, e.g. \"P1\"; never retype a hash):",
+    ...tools.map((t) => `- ${TOOL_DOCS[t] ?? t}`),
+    "yourLastTurn shows what your previous actions returned; if one was not done, its result says what to do instead.",
+  ].join("\n");
 }
