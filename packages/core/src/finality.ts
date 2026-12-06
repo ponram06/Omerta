@@ -3,6 +3,10 @@ import { env } from "./env.js";
 export interface ReceiptFinality {
   stage: string;
   l1Txid?: string;
+  /** when the indexer last asked tachi_txStatus (ms since epoch) */
+  checkedAt?: number;
+  /** how many times it has asked */
+  checks?: number;
 }
 
 /** Tachi may anchor an earlier epoch in a later settlement transaction. */

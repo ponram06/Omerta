@@ -29,10 +29,44 @@ function readJsonl(file: string): unknown[] {
 
 const settlementEvents = new Set(["Convicted", "PactConvicted", "PayoutCredited", "PayoutPaid", "Refunded"]);
 
-export async function courtFinality(events: {event: string; txHash: string}[], previous: Record<string, ReceiptFinality> = {}) {
+export interface FinalityOptions {
+  now?: number;
+  /** most tachi_txStatus calls per poll (Tachi allows ~60 reads/min) */
+  maxChecks?: number;
+  check?: (hash: string) => Promise<ReceiptFinality>;
+}
+
+/** Back-off before re-asking about a tx that is not anchored yet: 30 s, doubling, at most 5 min. */
+export const recheckAfterMs = (checks: number) => Math.min(30_000 * 2 ** Math.max(0, checks - 1), 300_000);
+
+/**
+ * Bitcoin anchoring of verdict, payout and refund txs. Each poll re-checks tachi_txStatus for
+ * the txs that are not l1_anchored yet (committed -> epoch_closed -> l1_anchored, or not_found
+ * while a tx propagates), with a back-off and a per-poll cap. An anchored tx keeps its L1 txid
+ * and is never asked about again; "failed" is final.
+ */
+export async function courtFinality(
+  events: { event: string; txHash: string }[],
+  previous: Record<string, ReceiptFinality> = {},
+  opts: FinalityOptions = {},
+) {
+  const now = opts.now ?? Date.now();
+  const check = opts.check ?? checkFinality;
+  let budget = opts.maxChecks ?? 8;
   const anchors: Record<string, ReceiptFinality> = {};
-  for (const hash of new Set(events.filter(e => settlementEvents.has(e.event)).map(e => e.txHash))) {
-    anchors[hash] = previous[hash]?.l1Txid ? previous[hash]! : await checkFinality(hash);
+  for (const hash of new Set(events.filter((e) => settlementEvents.has(e.event)).map((e) => e.txHash))) {
+    const prev = previous[hash];
+    const final = prev?.l1Txid || prev?.stage === "failed";
+    const due = prev?.checkedAt === undefined || now - prev.checkedAt >= recheckAfterMs(prev.checks ?? 1);
+    if (final || !due || budget <= 0) {
+      anchors[hash] = prev ?? { stage: "unchecked" };
+      continue;
+    }
+    budget--;
+    const r = await check(hash);
+    // a transient lookup error ("unknown") keeps what we knew
+    const stage = r.stage === "unknown" && prev?.stage ? prev.stage : r.stage;
+    anchors[hash] = { stage, ...(r.l1Txid ? { l1Txid: r.l1Txid } : {}), checkedAt: now, checks: (prev?.checks ?? 0) + 1 };
   }
   return anchors;
 }
