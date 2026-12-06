@@ -2,7 +2,7 @@
 // Executes real transactions via RELAYER1 / RELAYER2 without exposing keys to the browser.
 // TRY_IT_NETWORK=tachi (default: Tachi Signet) or TRY_IT_NETWORK=local (Anvil, for testing).
 import { createServer } from "node:http";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   commitmentOf,
@@ -170,6 +170,43 @@ async function handleBuy() {
   };
 }
 
+function recordStandingPact(pact: Pact, hash: Hex, sigs: Hex[]): void {
+  try {
+    const file = join(dataDir("backroom"), `${NET}.jsonl`);
+    const existing = existsSync(file) ? readFileSync(file, "utf8") : "";
+    if (existing.includes(hash)) return;
+    const now = new Date().toISOString();
+    const lines = [
+      JSON.stringify({
+        msg: { from: pact.members[0], to: "0x0000000000000000000000000000000000000000", round: pact.fromRound.toString(), seq: "0" },
+        body: JSON.stringify({
+          type: "pact-proposal",
+          pact: {
+            members: pact.members,
+            service: pact.service,
+            floor: { $n: pact.floor.toString() },
+            fromRound: { $n: pact.fromRound.toString() },
+            toRound: { $n: pact.toRound.toString() },
+            salt: pact.salt,
+          },
+          sig: sigs[0],
+        }),
+        receivedAt: now,
+      }),
+      ...pact.members.slice(1).map((m, idx) =>
+        JSON.stringify({
+          msg: { from: m, to: "0x0000000000000000000000000000000000000000", round: pact.fromRound.toString(), seq: String(idx + 1) },
+          body: JSON.stringify({ type: "pact-signature", pactHash: hash, sig: sigs[idx + 1] }),
+          receivedAt: now,
+        }),
+      ),
+    ];
+    appendFileSync(file, lines.join("\n") + "\n");
+  } catch {
+    // non-fatal
+  }
+}
+
 async function handleConfess() {
   await ensureRelayersFunded();
   let cartels = loadStandingCartels();
@@ -239,6 +276,7 @@ async function handleConfess() {
   const revealRes = await om.call(relayer2, "OmertaCourt", "reveal", [chosen.pact, chosen.raw.sigs, receipts, payout, salt]);
   if (revealRes.status !== "success") throw new Error(`Reveal failed: ${revealRes.error}`);
   usedCartels.add(chosen.hash);
+  recordStandingPact(chosen.pact, chosen.hash, chosen.raw.sigs);
   // a reveal that fails the harm or corroboration test does not revert: read what the court did
   const evs = om.decode(revealRes.logs);
   const convicted = evs.find((e) => e.event === "PactConvicted");
