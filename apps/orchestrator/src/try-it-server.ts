@@ -17,6 +17,7 @@ import {
   roleKey,
   SERVICE,
   signQuote,
+  TachiSender,
   type Pact,
 } from "@omerta/core";
 import { type StandingCartel, findCartelWindow, passesHarm, readMarketHistory, signStandingCartels } from "./standing-cartels.js";
@@ -30,7 +31,6 @@ const PORT = Number(process.env.TRY_IT_PORT ?? 4401);
 const MIN_RELAYER_SATS = Number(process.env.TRY_IT_MIN_RELAYER_SATS ?? 1500);
 // TRY_IT_RESEED=0 stops signing new standing cartels when the stored ones run out
 const RESEED = process.env.TRY_IT_RESEED !== "0";
-const TACHI_RPC = process.env.TACHI_RPC_URL ?? "https://rpc-signet.tachibtc.com";
 
 const NET = process.env.TRY_IT_NETWORK === "local" ? "local" : "tachi";
 const LABEL = NET === "tachi" ? "Tachi Signet" : "the local chain";
@@ -62,17 +62,15 @@ function loadStandingCartels(): StandingCartel[] {
   }
 }
 
-async function relayerSats(addr: Address): Promise<number> {
+async function relayerSats(sender: typeof relayer1): Promise<number> {
   if (NET === "local") {
     // Anvil: the relayer's ETH balance expressed in 18-decimal "sats" units (1 sat = 1e10 wei)
-    const wei = await (reader as unknown as { client: { getBalance(a: { address: Address }): Promise<bigint> } }).client.getBalance({ address: addr });
+    const wei = await (reader as unknown as { client: { getBalance(a: { address: Address }): Promise<bigint> } }).client.getBalance({ address: sender.address });
     return Number(wei / 10_000_000_000n);
   }
   try {
-    const r = await fetch(`${TACHI_RPC.replace(/\/$/, "")}/tachi_getBalance?address=${addr}`, { signal: AbortSignal.timeout(4000) });
-    if (!r.ok) return 0;
-    const j = (await r.json()) as { result?: { spendable?: string | number }; spendable?: string | number };
-    return Number(j.result?.spendable ?? j.spendable ?? 0);
+    const v = await (sender as TachiSender).spendable();
+    return Number(v.reduce((t, x) => t + x.amount, 0n));
   } catch {
     return 0;
   }
@@ -109,7 +107,7 @@ async function standingCount(): Promise<number> {
 let busy = false;
 
 async function ensureRelayersFunded(): Promise<void> {
-  const [s1, s2] = await Promise.all([relayerSats(relayer1.address), relayerSats(relayer2.address)]);
+  const [s1, s2] = await Promise.all([relayerSats(relayer1), relayerSats(relayer2)]);
   if (s1 < MIN_RELAYER_SATS || s2 < MIN_RELAYER_SATS) {
     const err = new Error(`Live actions paused: relayer sats low (RELAYER1=${s1}, RELAYER2=${s2}).`);
     (err as Error & { paused?: boolean }).paused = true;
@@ -245,7 +243,7 @@ async function handleConfess() {
 const server = createServer(async (req, res) => {
   if (req.method === "GET" && req.url === "/health") {
     const activeCount = await standingCount();
-    const [s1, s2] = await Promise.all([relayerSats(relayer1.address), relayerSats(relayer2.address)]);
+    const [s1, s2] = await Promise.all([relayerSats(relayer1), relayerSats(relayer2)]);
     res.writeHead(200, { "content-type": "application/json" });
     res.end(
       JSON.stringify({
