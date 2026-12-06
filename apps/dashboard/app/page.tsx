@@ -359,6 +359,18 @@ export default function Landing() {
               How it works
             </a>
           </div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginTop: 14 }}>
+            <span className="mono tiny">START HERE</span>
+            <Link href="/court" className="btn btn-ghost" style={{ padding: "6px 10px", fontSize: 12 }}>
+              1. See the cartel
+            </Link>
+            <Link href="/dashboard#try-it" className="btn btn-acid" style={{ padding: "6px 10px", fontSize: 12 }}>
+              2. Turn it in
+            </Link>
+            <Link href={`/verify?pact=${RUN1_PACT}`} className="btn btn-ghost" style={{ padding: "6px 10px", fontSize: 12 }}>
+              3. Verify it
+            </Link>
+          </div>
           <dl className="hero-stats">
             <div>
               <dt className="mono">{demo ? `${demo.passed}/${demo.total}` : "38/38"}</dt>
@@ -530,6 +542,13 @@ export default function Landing() {
           }
           lead="Because everyone is convicted identically, a revenge clause can't target the confessor: it burns every member's deposit. Confession pays unless that deposit exceeds D* = (ρn − 1)B. Try it."
         />
+        <div className="mono tiny" style={{ display: "flex", gap: 14, flexWrap: "wrap", margin: "0 0 18px" }}>
+          <abbr title="Harm test: pact floor must exceed 1.05x the market reference price so harmless pacts cannot trigger a slash.">harm test (≥ 1.05× ref)</abbr>
+          <abbr title="Reporter share (ρ): fraction of slashed cartel bonds paid to the whistleblower (0.75 initially, decaying to 0.55 after alarms).">ρ (reporter share)</abbr>
+          <abbr title="Deterrence threshold D* = (ρn − 1)B: maximum retaliation deposit a cartel can lock before confession stops paying.">D* (deterrence threshold)</abbr>
+          <abbr title="Commit-reveal: whistleblower posts a hash commitment first, waits 1–20 blocks, then reveals pact + receipts so relayers cannot front-run.">commit-reveal</abbr>
+          <abbr title="Relayer: stateless gas-sponsoring submitter via ERC-2771; agents and whistleblowers never need sats in their signing keys.">relayer</abbr>
+        </div>
         <Calculator />
       </section>
 
