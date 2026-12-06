@@ -67,7 +67,8 @@ async function health() {
   const base = process.env.OMERTA_TRY_IT_URL;
   if (!base) return NextResponse.json({ ok: false, unavailable: true });
   try {
-    const r = await fetch(`${base.replace(/\/$/, "")}/health`, { cache: "no-store", signal: AbortSignal.timeout(4000) });
+    const healthUrl = `${base.replace(/\/try-it\/?$/, "").replace(/\/$/, "")}/health`;
+    const r = await fetch(healthUrl, { cache: "no-store", signal: AbortSignal.timeout(4000) });
     const h = (await r.json()) as { network?: string; paused?: boolean; standingCartels?: number; reseed?: boolean };
     return NextResponse.json({
       ok: r.ok,
