@@ -27,6 +27,8 @@ export interface ExperimentRun {
   llmConfessions?: number;
   providerCounts?: Record<string, number>;
   fallbackReasons?: Record<string, number>;
+  /** the decision that convicted, when a model (not the fallback) made it */
+  llmConfession?: { agent: string; model: string; rationale: string } | null;
 }
 
 /**

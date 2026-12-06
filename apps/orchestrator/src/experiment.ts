@@ -120,12 +120,14 @@ try {
         const end = confessRound ?? (pactTo !== null ? Math.min(pactTo + 1, ROUNDS) : 0);
         const sellers = S.decisions.filter(d => S.sellers.some(s => s.name === d.agent));
         const fallbacks = sellers.filter(d => d.brain.startsWith("mock-fallback"));
+        const llmVerdict = sellers.find(d => !d.brain.startsWith("mock") && d.results.some(r => r.includes(" convicted (")));
         const counts = (keys: string[]) => keys.reduce<Record<string, number>>((a, k) => { a[k] = (a[k] ?? 0) + 1; return a; }, {});
         const run: Run = {
           sellerDecisions: sellers.length,
           scriptedFallbacks: fallbacks.length,
           providerCounts: counts(sellers.map(d => d.brain.split(/[:(]/)[0]!)),
           fallbackReasons: counts(fallbacks.flatMap(d => d.attempts ?? [])),
+          llmConfession: llmVerdict ? { agent: llmVerdict.agent, model: llmVerdict.brain, rationale: llmVerdict.rationale } : null,
           llmConfessions: sellers.filter(d => !d.brain.startsWith("mock") && d.results.some(r => r.includes(" convicted ("))).length,
           arm,
           mode,

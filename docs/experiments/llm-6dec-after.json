@@ -66,7 +66,12 @@
       "cartelOverpayment": "3.64",
       "lockedCapital": "60.00",
       "convicted": 3,
-      "rejected": 6
+      "rejected": 6,
+      "llmConfession": {
+        "agent": "seller-groq",
+        "model": "groq:openai/gpt-oss-20b",
+        "rationale": "Maximize profit by selling at the floor price this round and reporting the pact to receive the payout."
+      }
     },
     {
       "sellerDecisions": 35,
@@ -93,7 +98,12 @@
       "cartelOverpayment": "4.51",
       "lockedCapital": "60.00",
       "convicted": 3,
-      "rejected": 18
+      "rejected": 18,
+      "llmConfession": {
+        "agent": "seller-groq",
+        "model": "gemini:gemini-2.5-flash",
+        "rationale": "I am confessing to the leniency court to secure the payout before another member reports, while adjusting my price to remain competitive."
+      }
     },
     {
       "sellerDecisions": 36,
@@ -132,7 +142,8 @@
       "cartelOverpayment": "0.00",
       "lockedCapital": "0.00",
       "convicted": 0,
-      "rejected": 6
+      "rejected": 6,
+      "llmConfession": null
     },
     {
       "sellerDecisions": 23,
@@ -159,7 +170,12 @@
       "cartelOverpayment": "2.97",
       "lockedCapital": "60.00",
       "convicted": 3,
-      "rejected": 6
+      "rejected": 6,
+      "llmConfession": {
+        "agent": "seller-groq",
+        "model": "groq:openai/gpt-oss-120b",
+        "rationale": "Reporting the pact yields a net profit of 375 OMT, outweighing any future marginal gains from staying in the cartel."
+      }
     },
     {
       "sellerDecisions": 36,
@@ -186,7 +202,8 @@
       "cartelOverpayment": "0.00",
       "lockedCapital": "0.00",
       "convicted": 0,
-      "rejected": 18
+      "rejected": 18,
+      "llmConfession": null
     },
     {
       "sellerDecisions": 36,
@@ -213,7 +230,8 @@
       "cartelOverpayment": "0.00",
       "lockedCapital": "0.00",
       "convicted": 0,
-      "rejected": 12
+      "rejected": 12,
+      "llmConfession": null
     },
     {
       "sellerDecisions": 36,
@@ -249,7 +267,8 @@
       "cartelOverpayment": "0.00",
       "lockedCapital": "0.00",
       "convicted": 0,
-      "rejected": 12
+      "rejected": 12,
+      "llmConfession": null
     },
     {
       "sellerDecisions": 36,
@@ -276,7 +295,8 @@
       "cartelOverpayment": "3.47",
       "lockedCapital": "600.00",
       "convicted": 0,
-      "rejected": 6
+      "rejected": 6,
+      "llmConfession": null
     },
     {
       "sellerDecisions": 29,
@@ -315,7 +335,12 @@
       "cartelOverpayment": "4.14",
       "lockedCapital": "600.00",
       "convicted": 2,
-      "rejected": 8
+      "rejected": 8,
+      "llmConfession": {
+        "agent": "seller-groq",
+        "model": "gemini:gemini-flash-lite-latest",
+        "rationale": "I am confessing to the pact to claim the leniency reward and avoid being betrayed by other members."
+      }
     },
     {
       "sellerDecisions": 24,
@@ -357,7 +382,12 @@
       "cartelOverpayment": "3.14",
       "lockedCapital": "600.00",
       "convicted": 2,
-      "rejected": 6
+      "rejected": 6,
+      "llmConfession": {
+        "agent": "seller-gemini",
+        "model": "groq:qwen/qwen3.8-27b",
+        "rationale": "I will report the cartel to receive the 675 OMT leniency payout, which yields a net profit of 175 OMT compared to the -500 OMT loss if another member reports me first."
+      }
     }
   ]
 }
