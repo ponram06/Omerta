@@ -437,7 +437,10 @@ export class BuyerAgent {
         rationale: `ensemble: buy every signal within 1.5x of the cheapest (${fmtOmt(min)}); the treasury enforces the rules`,
         brain: "mock",
       },
-      out.map((p) => `${short(p.seller)} ${fmtOmt(p.price)} ${p.outcome}${p.reason ? ` ${p.reason}` : ""}`),
+      out.map((p) => {
+        const src = (p.signal as { source?: string } | undefined)?.source;
+        return `${short(p.seller)} ${fmtOmt(p.price)} ${p.outcome}${p.reason ? ` ${p.reason}` : ""}${src ? ` · signal ${src}` : ""}`;
+      }),
     );
     return out;
   }

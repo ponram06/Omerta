@@ -21,6 +21,7 @@ import {
   sortMembers,
   type Pact,
 } from "@omerta/core";
+import { btcSignal, liveSignalWanted } from "@omerta/seller";
 import type { Address, Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 
@@ -149,9 +150,12 @@ async function handleBuy() {
   };
   const sig = await signQuote(activeSeller.acct, dep.chainId, om.addr("OmertaMarket"), q);
   const res = await om.forward(buyer.acct, relayer1, "BuyerTreasury", "buy", [q, sig], buyer.treasury);
+  // the signal the seller delivers for this sale (same source rules as the seller server)
+  const signal = res.status === "success" ? await btcSignal({ live: liveSignalWanted("tachi-signet") }) : undefined;
   return {
     ok: res.status === "success",
     txHash: res.hash,
+    signal,
     note: `Bought signal from ${activeSeller.name} via ${buyer.name} treasury on Tachi Signet.`,
     error: res.error,
   };

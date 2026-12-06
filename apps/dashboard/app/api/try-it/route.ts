@@ -133,6 +133,7 @@ export async function POST(req: Request) {
       l1Txid?: string;
       paused?: boolean;
       noCartelsLeft?: boolean;
+      signal?: { asset?: string; priceUsd?: number; change24hPct?: number; volatilityBand?: string; source?: string; fallbackReason?: string };
     };
     if (!r.ok || !data.ok || !data.txHash) {
       return NextResponse.json(
@@ -157,6 +158,7 @@ export async function POST(req: Request) {
       explorerUrl: `https://signet.tachibtcscan.com/tx/${clean}`,
       l1Txid: data.l1Txid ?? null,
       mempoolUrl: data.l1Txid ? `https://mempool.space/signet/tx/${data.l1Txid}` : null,
+      signal: data.signal ?? null,
       note: data.note ?? (action === "buy" ? "Live treasury purchase submitted to Tachi Signet." : "Live confession submitted to Tachi Signet."),
       visitorRemaining: limit.visitorRemaining,
       dailyRemaining: limit.dailyRemaining,

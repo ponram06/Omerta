@@ -19,6 +19,7 @@ type TryResult = {
   noCartelsLeft?: boolean;
   visitorRemaining?: number;
   dailyRemaining?: number;
+  signal?: { asset?: string; priceUsd?: number; change24hPct?: number; volatilityBand?: string; source?: string; fallbackReason?: string } | null;
 };
 
 export function TryItPanel() {
@@ -102,6 +103,19 @@ export function TryItPanel() {
                     {short(res.txHash)}
                   </a>
                   {res.blockNumber ? ` (block ${res.blockNumber})` : ""}
+                </div>
+              )}
+              {res.signal && (
+                <div>
+                  Signal: {res.signal.asset ?? "BTC"} ${Number(res.signal.priceUsd ?? 0).toLocaleString("en-US")} ({Number(res.signal.change24hPct ?? 0) >= 0 ? "+" : ""}
+                  {res.signal.change24hPct}% 24h, volatility {res.signal.volatilityBand}){" "}
+                  {res.signal.source === "coingecko" ? (
+                    <span className="pill pill-ok">source: CoinGecko (live)</span>
+                  ) : (
+                    <span className="pill" title={res.signal.fallbackReason ?? "LIVE_SIGNAL is off"}>
+                      source: synthetic{res.signal.fallbackReason ? " (CoinGecko unavailable)" : ""}
+                    </span>
+                  )}
                 </div>
               )}
               {res.l1Txid && (
