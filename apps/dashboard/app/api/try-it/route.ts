@@ -156,7 +156,7 @@ export async function POST(req: Request) {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ action }),
-      signal: AbortSignal.timeout(25_000),
+      signal: AbortSignal.timeout(90_000),
     });
     const data = (await r.json()) as {
       ok?: boolean;
